@@ -66,7 +66,8 @@ repository does not publish releases yet.
 
 - Reference validator (`validator/`): parse, version, schema (Ajv 2020 with
   formats) and semantic stages, with a JSON Pointer, a readable path and a
-  suggested fix for every problem.
+  suggested fix for every problem. The validator and generator import reject
+  duplicate member names in the same JSON object and identify the second occurrence.
 - Reference matcher: compares a founder's round with one profile and reports
   match, conflict or confirm per criterion, with the published fields each
   finding rests on. It produces no score.

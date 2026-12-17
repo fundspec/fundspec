@@ -155,6 +155,40 @@ describe('malformed JSON', () => {
   });
 });
 
+describe('duplicate JSON members', () => {
+  it.each([
+    ['"status":"closed","status":"active"', '/status'],
+    ['"status":"active","status":"closed"', '/status'],
+    ['"fundspec":"0.1","fundspec":"0.1"', '/fundspec'],
+    ['"check":{"currency":"USD","min":1,"min":2}', '/check/min'],
+    ['"portfolio":[{"name":"First"},{"name":"Second","name":"Third"}]', '/portfolio/1/name'],
+    ['"extensions":{"test.example":{"a/b~":1,"a/b~":2}}', '/extensions/test.example/a~1b~0'],
+  ])('rejects %s at %s before interpreting the profile', (members, pointer) => {
+    const result = validateText(`{${members}}`, options);
+    expect(result.valid).toBe(false);
+    expect(result.profile).toBeUndefined();
+    expect(result.issues).toMatchObject([{ stage: 'parse', code: 'duplicate-member', severity: 'error', pointer }]);
+  });
+
+  it('compares decoded names and points to the second occurrence', () => {
+    const source = JSON.stringify(minimal(), null, 2).replace('"status":', '"status": "closed",\n  "statu\\u0073":');
+    const result = validateText(source, options);
+    expect(result.profile).toBeUndefined();
+    expect(result.issues[0]).toMatchObject({ path: 'status', line: 7, column: 3, code: 'duplicate-member' });
+    expect(result.issues[0]?.message).toContain('"status"');
+  });
+
+  it('allows repeated names in separate objects and key-like text inside values', () => {
+    const source = JSON.stringify(minimal({
+      check: { currency: 'USD', min: 100000 },
+      revenue: { currency: 'USD', min: 1000000 },
+      thesis: 'A quoted "status": "active" and brackets [{},] are just text.',
+      extensions: { 'test.example': { name: 'one', Name: 'two', list: [{ id: 1 }, { id: 2 }] } },
+    }));
+    expect(validateText(source, options).valid).toBe(true);
+  });
+});
+
 describe('version handling', () => {
   it('requires a version', () => {
     const { fundspec: _removed, ...rest } = minimal();

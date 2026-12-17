@@ -3,7 +3,7 @@
  *
  * Validation runs in four stages and reports where each problem was found:
  *
- *   parse     the text is not JSON, or is not a JSON object
+ *   parse     the text is not a JSON object with unique member names
  *   version   the profile does not declare a version this validator supports
  *   schema    the profile violates spec/v0.1/schema.json
  *   semantic  the profile violates a rule JSON Schema cannot express
@@ -297,6 +297,40 @@ export function findJsonError(text: string): { offset: number; message: string }
 function position(text: string, offset: number): { line: number; column: number } {
   const before = text.slice(0, offset);
   return { line: before.split('\n').length, column: offset - before.lastIndexOf('\n') };
+}
+
+/**
+ * JSON.parse has checked the syntax but only retains the last value for a
+ * repeated name. Walk the original text before using that value. Consume
+ * strings whole so punctuation inside values cannot affect the path.
+ */
+function duplicateMember(source: string): Issue | undefined {
+  type Frame = { key: string; names: Set<string> } | { index: number };
+  const stack: Frame[] = [];
+  const tokens = /("(?:[^"\\]|\\.)*")(\s*:)?|[{}\[\],]/g;
+  for (const token of source.matchAll(tokens)) {
+    const [symbol, quoted, colon] = token;
+    const parent = stack.at(-1);
+    if (symbol === '{') stack.push({ key: '', names: new Set() });
+    else if (symbol === '[') stack.push({ index: 0 });
+    else if (symbol === '}' || symbol === ']') stack.pop();
+    else if (symbol === ',' && parent && 'index' in parent) parent.index++;
+    else if (colon && parent && 'names' in parent) {
+      const name = JSON.parse(quoted!) as string;
+      parent.key = name;
+      if (parent.names.has(name)) {
+        const pointer = stack.map((frame) => '/' + ('index' in frame ? frame.index : escapeToken(frame.key))).join('');
+        const problem = issue(
+          'error', 'parse', 'duplicate-member', pointer,
+          `Duplicate member ${quote(name)} in the same object.`,
+          'Keep one copy of this member with the intended value.',
+        );
+        return { ...problem, ...position(source, token.index) };
+      }
+      parent.names.add(name);
+    }
+  }
+  return undefined;
 }
 
 function parseFix(text: string, offset: number | undefined): string {
@@ -969,8 +1003,13 @@ export function validateText(text: string, options: ValidateOptions = {}): Valid
     return finish([parseIssue], null);
   }
 
-  const result = validateProfile(value, options);
   const bytes = new TextEncoder().encode(text).length;
+  if (bytes <= MAX_PROFILE_BYTES) {
+    const duplicate = duplicateMember(source);
+    if (duplicate) return finish([duplicate], null);
+  }
+
+  const result = validateProfile(value, options);
   if (bytes > MAX_PROFILE_BYTES) {
     result.issues.unshift(
       issue(
