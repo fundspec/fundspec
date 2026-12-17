@@ -69,7 +69,8 @@ repository does not publish releases yet.
   suggested fix for every problem.
 - Reference matcher: compares a founder's round with one profile and reports
   match, conflict or confirm per criterion, with the published fields each
-  finding rests on. It produces no score.
+  finding rests on. It produces no score. Matches from a profile last
+  reviewed more than 365 days ago need confirmation. Conflicts stay visible.
 - Discovery helpers: find a declared profile in HTML or `Link` headers and
   check that it names the declaring page. They make no network requests.
 - Fictional examples (`examples/`) and deliberately broken ones

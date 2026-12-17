@@ -43,6 +43,26 @@ describe('matching the seed VC example', () => {
     expect(report.counts).toEqual({ match: 6, conflict: 0, confirm: 1 });
   });
 
+  it('requires confirmation of every match after day 365 and keeps the evidence', () => {
+    const fresh = matchProfile(vc, query({ country: 'CA', today: '2027-12-01' }));
+    const stale = matchProfile(vc, query({ country: 'CA', today: '2027-12-02' }));
+    expect(fresh.counts).toEqual({ match: 6, conflict: 0, confirm: 1 });
+    expect(stale.counts).toEqual({ match: 0, conflict: 0, confirm: 7 });
+    for (const entry of fresh.findings) {
+      expect(finding(stale, entry.criterion)).toMatchObject({ outcome: 'confirm', evidence: entry.evidence });
+    }
+    expect(finding(stale, 'freshness').summary).toContain(vc.last_reviewed);
+  });
+
+  it('preserves conflicts when the rest of a stale profile needs confirmation', () => {
+    const report = matchProfile(vc, query({ country: 'CA', stage: 'series-c', today: '2027-12-02' }));
+    expect(report.counts).toEqual({ match: 0, conflict: 1, confirm: 6 });
+    expect(finding(report, 'stage')).toMatchObject({
+      outcome: 'conflict',
+      evidence: [{ path: 'stages', value: vc.stages }],
+    });
+  });
+
   it('cites the published fields behind each finding', () => {
     const report = matchProfile(vc, query());
     expect(finding(report, 'stage').evidence).toEqual([{ path: 'stages', value: ['pre-seed', 'seed'] }]);

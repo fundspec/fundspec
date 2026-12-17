@@ -346,7 +346,7 @@ function freshnessFinding(profile: Profile, today: string): Finding {
     return { ...base, outcome: 'confirm', summary: 'The review date cannot be read.' };
   }
   if (age > STALE_AFTER_DAYS) {
-    return { ...base, outcome: 'confirm', summary: `The profile was last reviewed ${age} days ago, which is more than ${STALE_AFTER_DAYS}. Treat every criterion as possibly out of date.` };
+    return { ...base, outcome: 'confirm', summary: `This profile is stale. It was last reviewed on ${profile.last_reviewed} (${age} days ago). Confirm each apparent match with the investor.` };
   }
   return { ...base, outcome: 'match', summary: `The profile was reviewed within the last ${STALE_AFTER_DAYS} days.` };
 }
@@ -421,6 +421,7 @@ function portfolioContext(profile: Profile, query: FounderQuery): PortfolioConte
  * validation; this function does not re-validate it.
  */
 export function matchProfile(profile: Profile, query: FounderQuery): MatchReport {
+  const freshness = freshnessFinding(profile, query.today ?? todayUTC());
   const findings = [
     statusFinding(profile),
     stageFinding(profile, query),
@@ -432,11 +433,16 @@ export function matchProfile(profile: Profile, query: FounderQuery): MatchReport
     figureFinding(profile, 'revenue', 'Annual revenue', 'Revenue', query.revenue),
     figureFinding(profile, 'ebitda', 'Annual EBITDA', 'EBITDA', query.ebitda),
     exclusionsFinding(profile),
-    freshnessFinding(profile, query.today ?? todayUTC()),
+    freshness,
   ].filter((finding): finding is Finding => finding !== undefined);
 
   const counts: Record<Outcome, number> = { match: 0, conflict: 0, confirm: 0 };
-  for (const finding of findings) counts[finding.outcome] += 1;
+  for (const finding of findings) {
+    if (freshness.outcome === 'confirm' && finding.outcome === 'match') {
+      finding.outcome = 'confirm';
+    }
+    counts[finding.outcome] += 1;
+  }
 
   const report: MatchReport = { findings, approach: approach(profile), counts };
   const portfolio = portfolioContext(profile, query);
