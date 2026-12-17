@@ -45,13 +45,13 @@ export interface FounderQuery {
    * units. This is a single check, not the size of the round.
    */
   check: { amount: number; currency: string };
-  /** The kind of deal the founder is seeking. Omit to skip the comparison. */
+  /** The kind of deal the founder is seeking. */
   dealType?: DealType;
-  /** The company's annual revenue, in whole currency units. Omit to skip the comparison. */
+  /** The company's annual revenue, in whole currency units. */
   revenue?: { amount: number; currency: string };
-  /** The company's annual EBITDA, in whole currency units. May be negative. Omit to skip the comparison. */
+  /** The company's annual EBITDA, in whole currency units. May be negative. */
   ebitda?: { amount: number; currency: string };
-  /** Who the company sells to. Omit to skip the comparison. */
+  /** Who the company sells to. */
   businessModel?: BusinessModel;
   /** Today's date as YYYY-MM-DD. Defaults to the current UTC date. */
   today?: string;
@@ -241,9 +241,12 @@ function checkFinding(profile: Profile, query: FounderQuery): Finding {
 }
 
 function dealFinding(profile: Profile, query: FounderQuery): Finding | undefined {
-  if (query.dealType === undefined) return undefined;
   const evidence = [{ path: 'deal_types', value: profile.deal_types }];
   const base = { criterion: 'deal' as const, label: 'Kind of deal', evidence };
+  if (query.dealType === undefined) {
+    if (profile.deal_types === undefined) return undefined;
+    return { ...base, outcome: 'confirm', summary: 'You have not stated what kind of deal you are seeking.' };
+  }
   const wanted = DEAL_TYPE_LABELS[query.dealType];
   if (profile.deal_types === undefined) {
     return { ...base, outcome: 'confirm', summary: 'The profile does not state which kinds of deal the investor does.' };
@@ -265,16 +268,20 @@ function figureFinding(
   noun: string,
   stated: { amount: number; currency: string } | undefined,
 ): Finding | undefined {
-  if (stated === undefined) return undefined;
   const base = { criterion: member, label };
   const range = profile[member];
   if (range === undefined) {
+    if (stated === undefined) return undefined;
     return { ...base, outcome: 'confirm', summary: `The profile does not state ${noun === 'EBITDA' ? 'an' : 'a'} ${noun === 'EBITDA' ? noun : noun.toLowerCase()} range.`, evidence: [{ path: member, value: undefined }] };
   }
   const evidence: Evidence[] = [{ path: `${member}.currency`, value: range.currency }];
   if (range.min !== undefined) evidence.push({ path: `${member}.min`, value: range.min });
   if (range.max !== undefined) evidence.push({ path: `${member}.max`, value: range.max });
 
+  if (stated === undefined) {
+    const figure = member === 'ebitda' ? 'annual EBITDA' : 'annual revenue';
+    return { ...base, outcome: 'confirm', summary: `You have not stated the company's ${figure}.`, evidence };
+  }
   const { amount, currency } = stated;
   if (currency !== range.currency) {
     return {
@@ -306,9 +313,12 @@ function figureFinding(
 }
 
 function businessModelFinding(profile: Profile, query: FounderQuery): Finding | undefined {
-  if (query.businessModel === undefined) return undefined;
   const evidence = [{ path: 'business_models', value: profile.business_models }];
   const base = { criterion: 'model' as const, label: 'Business model', evidence };
+  if (query.businessModel === undefined) {
+    if (profile.business_models === undefined) return undefined;
+    return { ...base, outcome: 'confirm', summary: 'You have not stated who the company sells to.' };
+  }
   const wanted = BUSINESS_MODEL_LABELS[query.businessModel];
   if (profile.business_models === undefined) {
     return { ...base, outcome: 'confirm', summary: 'The profile does not state which business models the investor backs.' };

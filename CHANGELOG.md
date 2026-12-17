@@ -74,6 +74,8 @@ repository does not publish releases yet.
   check that it names the declaring page. They make no network requests.
 - Fictional examples (`examples/`) and deliberately broken ones
   (`examples/invalid/`).
+- The matcher keeps published deal types, business models, revenue and
+  EBITDA ranges visible for confirmation when the founder leaves them blank.
 
 ### Website
 

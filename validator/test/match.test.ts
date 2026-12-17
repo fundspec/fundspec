@@ -163,9 +163,38 @@ describe('deal types and revenue', () => {
   const find = (query: FounderQuery, criterion: string, profile: Profile = pe) =>
     matchProfile(profile, query).findings.find((finding) => finding.criterion === criterion);
 
-  it('leaves both out when the founder has not stated them', () => {
-    expect(find(owner, 'deal')).toBeUndefined();
-    expect(find(owner, 'revenue')).toBeUndefined();
+  it('keeps published criteria and evidence when the founder leaves answers blank', () => {
+    const report = matchProfile(pe, { ...owner, sectors: ['business-services'] });
+    expect(report.counts).toEqual({ match: 6, conflict: 0, confirm: 5 });
+    for (const criterion of ['deal', 'model', 'revenue', 'ebitda']) {
+      expect(outcome(report, criterion)).toBe('confirm');
+    }
+    expect(finding(report, 'deal').evidence).toEqual([{ path: 'deal_types', value: ['majority', 'buyout'] }]);
+    expect(finding(report, 'model').evidence).toEqual([{ path: 'business_models', value: ['b2b'] }]);
+    expect(finding(report, 'revenue').evidence).toEqual([
+      { path: 'revenue.currency', value: 'USD' },
+      { path: 'revenue.min', value: 10000000 },
+      { path: 'revenue.max', value: 150000000 },
+    ]);
+    expect(finding(report, 'ebitda').evidence).toEqual([
+      { path: 'ebitda.currency', value: 'USD' },
+      { path: 'ebitda.min', value: 2000000 },
+      { path: 'ebitda.max', value: 25000000 },
+    ]);
+  });
+
+  it('skips these criteria only when neither side provides them', () => {
+    const report = matchProfile(profile({}), owner);
+    for (const criterion of ['deal', 'model', 'revenue', 'ebitda']) {
+      expect(outcome(report, criterion)).toBeUndefined();
+    }
+  });
+
+  it('compares explicit zero figures against the published minimums', () => {
+    const zero = { amount: 0, currency: 'USD' };
+    const report = matchProfile(pe, { ...owner, revenue: zero, ebitda: zero });
+    expect(outcome(report, 'revenue')).toBe('conflict');
+    expect(outcome(report, 'ebitda')).toBe('conflict');
   });
 
   it('matches and conflicts on the kind of deal', () => {
@@ -214,7 +243,6 @@ describe('deal types and revenue', () => {
     expect(at(1999999)?.outcome).toBe('conflict');
     expect(at(-500000)).toMatchObject({ outcome: 'conflict', summary: 'EBITDA of USD -500,000 is below the published minimum of USD 2,000,000.' });
     expect(at(5000000)?.evidence.map((item) => item.path)).toEqual(['ebitda.currency', 'ebitda.min', 'ebitda.max']);
-    expect(find(owner, 'ebitda')).toBeUndefined();
   });
 
   it('needs confirmation when no EBITDA range is published', () => {
@@ -225,7 +253,6 @@ describe('deal types and revenue', () => {
   it('matches and conflicts on the business model', () => {
     expect(find({ ...owner, businessModel: 'b2b' }, 'model')).toMatchObject({ outcome: 'match', evidence: [{ path: 'business_models', value: ['b2b'] }] });
     expect(find({ ...owner, businessModel: 'b2c' }, 'model')?.outcome).toBe('conflict');
-    expect(find(owner, 'model')).toBeUndefined();
     const { business_models: _omitted, ...unstated } = pe;
     expect(find({ ...owner, businessModel: 'b2c' }, 'model', unstated)?.outcome).toBe('confirm');
     expect(find({ ...owner, businessModel: 'b2c' }, 'model', { ...pe, business_models: 'any' })?.outcome).toBe('match');
