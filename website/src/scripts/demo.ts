@@ -10,16 +10,27 @@ const data = document.querySelector<HTMLScriptElement>('#demo-profiles');
 if (form && output && data) {
   const profiles = JSON.parse(data.textContent ?? '{}') as Record<string, Profile>;
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
-  const checkError = document.querySelector<HTMLElement>('#demo-check-error')!;
+  // An empty optional field is undefined. A malformed amount blocks the report.
+  const readAmount = (name: 'check' | 'round' | 'revenue' | 'ebitda'): number | undefined | null => {
+    const input = field(name);
+    const value = parseAmount(input.value);
+    const invalid = typeof value === 'string' || (name === 'check' && (value === undefined || value <= 0));
+    input.setAttribute('aria-invalid', String(invalid));
+    const error = document.querySelector<HTMLElement>(`#demo-${name}-error`)!;
+    error.textContent = invalid ? 'Enter a whole amount such as 500000, 500k or 1.5m.' : '';
+    return invalid ? null : value;
+  };
 
   const update = () => {
     const profile = profiles[field('investor').value];
-    const amount = parseAmount(field('check').value);
-    const round = parseAmount(field('round').value);
-    const bad = typeof amount !== 'number' || amount <= 0;
-    field('check').setAttribute('aria-invalid', String(bad));
-    checkError.textContent = bad ? 'Enter the check as a whole amount, such as 500000 or 500k.' : '';
-    if (!profile || bad) return;
+    const amount = readAmount('check');
+    const round = readAmount('round');
+    const revenue = readAmount('revenue');
+    const ebitda = readAmount('ebitda');
+    if (!profile || typeof amount !== 'number' || round === null || revenue === null || ebitda === null) {
+      output.replaceChildren();
+      return;
+    }
 
     const input: DemoInput = {
       stage: field('stage').value as Stage,
@@ -31,9 +42,7 @@ if (form && output && data) {
     if (typeof round === 'number' && round > 0) input.round = round;
     const deal = field('deal').value;
     if (deal) input.dealType = deal as DealType;
-    const revenue = parseAmount(field('revenue').value);
     if (typeof revenue === 'number') input.revenue = { amount: revenue, currency: field('currency').value };
-    const ebitda = parseAmount(field('ebitda').value);
     if (typeof ebitda === 'number') input.ebitda = { amount: ebitda, currency: field('currency').value };
     const model = field('model').value;
     if (model) input.businessModel = model as BusinessModel;

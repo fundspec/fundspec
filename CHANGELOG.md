@@ -80,6 +80,8 @@ repository does not publish releases yet.
 - fundspec.org as a static Astro site: home page with a matching demo,
   rendered specification, examples, generator and validator. Replaces the
   placeholder `website/public/index.html`.
+- The generator and demo read `1,5m` as 1,500,000 and preserve grouped
+  whole amounts such as `250,000`. Ambiguous amounts prompt a correction.
 
 ### Website, for agents
 

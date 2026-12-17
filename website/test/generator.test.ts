@@ -90,6 +90,15 @@ describe('formToProfile', () => {
     expect(profile.check).toEqual({ currency: 'EUR', min: 250000, max: 1500000 });
   });
 
+  it('keeps decimal commas in abbreviated check, revenue and EBITDA amounts', () => {
+    const { state } = profileToForm(JSON.parse(example('vc.json')), TODAY);
+    const profile = formToProfile({ ...state, checkMin: '1,5m', checkMax: '', revenueMin: '1,25m', ebitdaMin: '-1,5k' });
+    expect(profile.check).toEqual({ currency: 'USD', min: 1500000 });
+    expect(profile.revenue).toEqual({ currency: 'USD', min: 1250000 });
+    expect(profile.ebitda).toEqual({ currency: 'USD', min: -1500 });
+    expect(validateProfile(profile, { today: TODAY }).valid).toBe(true);
+  });
+
   it('writes deal types and a revenue range', () => {
     const profile = formToProfile({
       ...emptyState(TODAY),
@@ -179,13 +188,31 @@ describe('helpers', () => {
     expect(parseAmount('')).toBeUndefined();
     expect(parseAmount('250000')).toBe(250000);
     expect(parseAmount('250,000')).toBe(250000);
+    expect(parseAmount('1,250,000')).toBe(1250000);
+    expect(parseAmount('1 250 000')).toBe(1250000);
+    expect(parseAmount('250_000')).toBe(250000);
     expect(parseAmount('250k')).toBe(250000);
     expect(parseAmount('1.5M')).toBe(1500000);
+    expect(parseAmount('1,5m')).toBe(1500000);
+    expect(parseAmount('1,25M')).toBe(1250000);
+    expect(parseAmount('-1m')).toBe(-1000000);
     expect(parseAmount('-500k')).toBe(-500000);
     expect(parseAmount('-0')).toBe(0);
     expect(parseAmount('1.2345k')).toBe('1.2345k');
     expect(parseAmount('$5')).toBe('$5');
   });
+
+  it('expands abbreviations only to exact, safe whole units', () => {
+    expect(parseAmount('0.000001m')).toBe(1);
+    expect(parseAmount('0.0000001m')).toBe('0.0000001m');
+    expect(parseAmount('9007199254.740991m')).toBe(Number.MAX_SAFE_INTEGER);
+    expect(parseAmount('9007199254.740992m')).toBe('9007199254.740992m');
+  });
+
+  it.each(['1,5', '25,00,000', '1,,5m', '1,500m', '1,2.5m', '1.2,5m', '1,', '1_5k'])(
+    'keeps ambiguous or malformed input %s for validation',
+    (input) => expect(parseAmount(input)).toBe(input),
+  );
 
   it('slugifies sector names', () => {
     expect(slugify('Developer Tools')).toBe('developer-tools');

@@ -150,23 +150,26 @@ const embedded = JSON.stringify(profiles).replace(/</g, '\\u003c');
                   {DEMO_CURRENCIES.map((code) => <option value={code}>{code}</option>)}
                 </select>
               </div>
-              <p class="hint" id="demo-check-hint">One investor's share, not the whole round. You can write 500k or 1.5m.</p>
+              <p class="hint" id="demo-check-hint">Enter one investor's share. You can write 500k, 1.5m or 1,5m.</p>
               <p class="field-error" id="demo-check-error" role="alert"></p>
             </div>
             <div>
               <label for="demo-revenue">Company's annual revenue <span class="required-mark">(optional)</span></label>
-              <input type="text" inputmode="numeric" id="demo-revenue" name="revenue" value="" aria-describedby="demo-revenue-hint" autocomplete="off" />
+              <input type="text" inputmode="numeric" id="demo-revenue" name="revenue" value="" aria-describedby="demo-revenue-hint demo-revenue-error" autocomplete="off" />
               <p class="hint" id="demo-revenue-hint">Compared with a published revenue range, in the currency chosen above.</p>
+              <p class="field-error" id="demo-revenue-error" role="alert"></p>
             </div>
             <div>
               <label for="demo-ebitda">Company's annual EBITDA <span class="required-mark">(optional)</span></label>
-              <input type="text" id="demo-ebitda" name="ebitda" value="" aria-describedby="demo-ebitda-hint" autocomplete="off" />
+              <input type="text" id="demo-ebitda" name="ebitda" value="" aria-describedby="demo-ebitda-hint demo-ebitda-error" autocomplete="off" />
               <p class="hint" id="demo-ebitda-hint">Compared with a published EBITDA range. Use a minus sign for a loss.</p>
+              <p class="field-error" id="demo-ebitda-error" role="alert"></p>
             </div>
             <div>
               <label for="demo-round">Total round size <span class="required-mark">(optional)</span></label>
-              <input type="text" inputmode="numeric" id="demo-round" name="round" value={String(initial.round)} aria-describedby="demo-round-hint" autocomplete="off" />
+              <input type="text" inputmode="numeric" id="demo-round" name="round" value={String(initial.round)} aria-describedby="demo-round-hint demo-round-error" autocomplete="off" />
               <p class="hint" id="demo-round-hint">Shown for context only. Profiles publish a check range, so this is never compared.</p>
+              <p class="field-error" id="demo-round-error" role="alert"></p>
             </div>
           </fieldset>
         </form>

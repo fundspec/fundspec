@@ -135,25 +135,28 @@ export function slugify(text: string): string {
 }
 
 /**
- * Read an amount as typed. Accepts digits with optional separators, the
- * suffixes k and m ("250k", "1.5m") and a leading minus sign. Anything else is returned unchanged so
- * that validation can point at it.
+ * Accept grouped whole units or an abbreviation such as "250k", "1.5m"
+ * or "1,5m". Leave ambiguous input intact so validation can point at it.
  */
 export function parseAmount(text: string): number | string | undefined {
   const trimmed = text.trim();
   if (trimmed === '') return undefined;
-  const compact = trimmed.replace(/[,_\s]/g, '');
-  if (/^-?\d+$/.test(compact)) {
-    const value = Number(compact) + 0; // "-0" is zero, not negative zero
+  if (/^-?\d+$/.test(trimmed) || /^-?\d{1,3}([,_\s])\d{3}(?:\1\d{3})*$/.test(trimmed)) {
+    const value = Number(trimmed.replace(/[,_\s]/g, '')) + 0; // normalise negative zero
     return Number.isSafeInteger(value) ? value : trimmed;
   }
-  const suffixed = /^(-?\d+(?:\.\d+)?)([km])$/i.exec(compact);
-  if (suffixed) {
-    const value = Number(suffixed[1]) * (suffixed[2]!.toLowerCase() === 'k' ? 1_000 : 1_000_000);
-    const rounded = Math.round(value);
-    if (Math.abs(value - rounded) < 1e-6 && Number.isSafeInteger(rounded)) return rounded;
-  }
-  return trimmed;
+
+  const suffixed = /^(-?\d+)(?:[.,](\d+))?\s*([km])$/i.exec(trimmed);
+  if (!suffixed) return trimmed;
+  const [, whole, fraction = '', suffix] = suffixed;
+  // "1,500m" could mean 1.5 million or 1,500 million. Ask for a clearer amount.
+  if (trimmed.includes(',') && fraction.length > 2) return trimmed;
+
+  // Shift the decimal point in the digits, without rounding fractional units.
+  const places = suffix!.toLowerCase() === 'k' ? 3 : 6;
+  if (/[1-9]/.test(fraction.slice(places))) return trimmed;
+  const value = Number(whole + fraction.slice(0, places).padEnd(places, '0')) + 0;
+  return Number.isSafeInteger(value) ? value : trimmed;
 }
 
 function unique<T>(values: T[]): T[] {
