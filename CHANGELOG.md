@@ -83,6 +83,9 @@ repository does not publish releases yet.
 
 ### Website, for agents
 
+- Separate investor and founder plugins package the existing skills for
+  independent installation. The Agents page keeps both standalone downloads.
+
 - A second agent skill, `find-investors`, at
   `/skills/find-investors/SKILL.md`: discover investors, retrieve their
   profiles and evaluate compatibility. It restates the consumer rules of the

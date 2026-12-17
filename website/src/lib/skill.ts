@@ -62,7 +62,9 @@ The full specification is at ${SITE_URL}/spec/v0.1/index.md and the JSON Schema 
 
 ## Step 1. Look at the site
 
-Before asking anything, work out:
+Work only in the website project the user selected. If you have no access to it, ask for the website address and any existing profile. Prepare and check the draft with the user, return the complete JSON for review, and stop before the site setup in step 5. Tell them that no files were changed.
+
+If you have access, check the following before asking about the criteria.
 
 - **The domain** the site is served from, and whether it is HTTPS. The profile's \`website\` must be an \`https://\` URL, normally the site's home page.
 - **How the site is built and where static files go**, so the file is served at exactly \`${WELL_KNOWN_PATH}\`:

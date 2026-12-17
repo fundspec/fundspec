@@ -41,6 +41,13 @@ FundSpec is a proposed convention. It is honest to say so:
 Every example investor in this repository is fictional and uses a reserved
 `.example` domain.
 
+## Choose an agent plugin
+
+Install [FundSpec for Investors](plugins/fundspec-investors/) to prepare a
+profile for your website or [FundSpec for Founders](plugins/fundspec-founders/)
+to compare a round with published criteria. Each plugin includes just the
+skill for that task. The standalone instructions below still work.
+
 ## Adding a profile with an AI coding agent
 
 If your website is in a repository, paste this into your agent:
@@ -131,6 +138,7 @@ spec/PROCESS.md           how the specification changes
 examples/                 fictional valid profiles
 examples/invalid/         profiles that are broken on purpose
 validator/                reference validator and matcher (TypeScript)
+plugins/                  separate investor and founder packages
 website/                  the fundspec.org static site (Astro)
 scripts/check-dist.mjs    checks the built site: routes, links, JSON
 scripts/make-logo.mjs     draws the logo as favicon.svg and logo.png
@@ -164,6 +172,9 @@ npm run dev        # the site at http://localhost:4321
 | `npm run preview` | Serve the built site locally |
 
 `website/dist/` is generated and is not committed.
+
+After changing an agent skill, run `npm run sync:plugins` and include the
+updated package in your change. See [maintaining the plugins](plugins/README.md).
 
 ### What the tests cover
 

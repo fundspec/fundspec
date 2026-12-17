@@ -20,6 +20,7 @@ import {
 } from '@fundspec/validator';
 import { CONTRIBUTING_URL, ISSUES_URL, PROCESS_URL, REPO_URL, SITE_URL, STATUS_LABEL, VERSION_LABEL } from './site.ts';
 import { FIND_INSTALL, FIND_NAME, FIND_PROMPT, FIND_PURPOSE, FIND_URL } from './find-investors.ts';
+import { pluginLinks } from './plugins.ts';
 import { SKILL_INSTALL, SKILL_NAME, SKILL_PROMPT, SKILL_URL } from './skill.ts';
 import { EXAMPLES, EXAMPLE_INFO, INVALID_INFO, SPEC_MARKDOWN } from './sources.ts';
 
@@ -224,11 +225,16 @@ The reference validator and matcher are TypeScript, in the [repository](${REPO_U
 }
 
 function agents(): string {
+  const links = (role: 'investors' | 'founders') =>
+    pluginLinks(role).map(({ label, href }) => `[${label}](${href})`).join(' · ');
+
   return `# Skills for AI agents
 
 > Two instruction files for AI agents, in the Agent Skills format. One has a coding agent add a FundSpec v0.1 profile to an investor's website. The other has a founder's agent discover investors, retrieve their profiles and evaluate compatibility.
 
 ## For investors: publish a profile
+
+${links('investors')}
 
 The instructions: <${SKILL_URL}>
 
@@ -243,6 +249,8 @@ ${fence(SKILL_INSTALL, 'sh')}
 The agent is told never to invent the investor's criteria, to show the complete file and get approval before writing it, to publish nothing confidential, and not to commit, push or deploy unless asked.
 
 ## For founders: find investors
+
+${links('founders')}
 
 The instructions: <${FIND_URL}>
 

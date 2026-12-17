@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "npm run dev --workspace website",
     "build": "npm run build --workspace website",
+    "sync:plugins": "npm run build && node scripts/sync-plugins.mjs",
     "preview": "npm run preview --workspace website",
     "typecheck": "tsc --project validator/tsconfig.json --noEmit && npm run typecheck --workspace website",
     "test": "vitest run",

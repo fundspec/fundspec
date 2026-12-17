@@ -1,0 +1,19 @@
+{
+  "name": "fundspec-plugins",
+  "owner": { "name": "FundSpec" },
+  "metadata": {
+    "description": "Publish an investor profile or compare a funding round with published criteria."
+  },
+  "plugins": [
+    {
+      "name": "fundspec-investors",
+      "source": "./plugins/fundspec-investors",
+      "description": "Draft and validate your fund's public investment criteria for your website."
+    },
+    {
+      "name": "fundspec-founders",
+      "source": "./plugins/fundspec-founders",
+      "description": "Compare your round with published investor criteria and see what needs confirmation."
+    }
+  ]
+}

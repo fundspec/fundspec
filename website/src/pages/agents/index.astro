@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { FIND_INSTALL, FIND_NAME, FIND_PATH, FIND_PROMPT, FIND_PURPOSE } from '../../lib/find-investors.ts';
+import { pluginLinks } from '../../lib/plugins.ts';
 import { REPO_URL } from '../../lib/site.ts';
 import { SKILL_INSTALL, SKILL_NAME, SKILL_PATH, SKILL_PROMPT } from '../../lib/skill.ts';
 ---
@@ -13,9 +14,9 @@ import { SKILL_INSTALL, SKILL_NAME, SKILL_PATH, SKILL_PROMPT } from '../../lib/s
     <p class="eyebrow">For agents</p>
     <h1>Skills for AI agents</h1>
     <p>
-      Two instruction files, one for each side. Give either to an AI agent such as Claude Code by pasting one line, or
-      install it as a <a href="https://code.claude.com/docs/en/skills">skill</a>. Each is a single Markdown file you
-      can read first.
+      Choose what you want to do. Each plugin packages one
+      <a href="https://code.claude.com/docs/en/skills">skill</a> you can read first.
+      You can also paste a prompt or install the skill on its own.
     </p>
     <ul style="margin-top:1rem;padding-left:1.2rem">
       <li><a href="#investors">For investors</a>: publish your profile on your website</li>
@@ -30,7 +31,10 @@ import { SKILL_INSTALL, SKILL_NAME, SKILL_PATH, SKILL_PROMPT } from '../../lib/s
       <a href={SKILL_PATH}><code>{SKILL_NAME}</code> skill</a> has it ask you for your criteria, write
       <code>fundspec.json</code> where your site will serve it, and check the result.
     </p>
-    <p>Open your agent in your website's repository and paste this:</p>
+    <div class="actions">
+      {pluginLinks('investors').map(({ label, href }) => <a class="button quiet" href={href}>{label}</a>)}
+    </div>
+    <p>Without the plugin, open your agent in your website's repository and paste this:</p>
     <div class="code">
       <div class="code-head">
         <span class="name">prompt</span>
@@ -72,7 +76,10 @@ import { SKILL_INSTALL, SKILL_NAME, SKILL_PATH, SKILL_PROMPT } from '../../lib/s
       <strong>{FIND_PURPOSE.charAt(0).toLowerCase() + FIND_PURPOSE.slice(1)}</strong>. It reads the profiles investors
       publish on their own websites and compares them with your round.
     </p>
-    <p>Paste this into your agent:</p>
+    <div class="actions">
+      {pluginLinks('founders').map(({ label, href }) => <a class="button quiet" href={href}>{label}</a>)}
+    </div>
+    <p>Without the plugin, paste this into your agent:</p>
     <div class="code">
       <div class="code-head">
         <span class="name">prompt</span>
@@ -121,7 +128,7 @@ import { SKILL_INSTALL, SKILL_NAME, SKILL_PATH, SKILL_PROMPT } from '../../lib/s
 
     <h2 id="about">About these files</h2>
     <p>
-      The install commands download one Markdown file each and run nothing. Use <code>~/.claude/skills/</code> to make
+      The standalone skill commands download one Markdown file each and run nothing. Use <code>~/.claude/skills/</code> to make
       a skill available in every project, or <code>.claude/skills/</code> inside a repository to keep it with that
       project. The files follow the Agent Skills format, so other tools that read it can use them too.
     </p>
