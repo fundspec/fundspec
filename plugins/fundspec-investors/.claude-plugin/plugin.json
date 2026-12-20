@@ -1,0 +1,9 @@
+{
+  "name": "fundspec-investors",
+  "displayName": "FundSpec for Investors",
+  "version": "1.0.0",
+  "description": "Draft and validate your fund's public investment criteria. Review the profile before writing it to your website.",
+  "author": { "name": "FundSpec" },
+  "homepage": "https://fundspec.org/agents/#investors",
+  "license": "MIT"
+}

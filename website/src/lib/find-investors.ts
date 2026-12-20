@@ -102,6 +102,8 @@ Tell the user how the list was built. Candidates you found by searching are lead
 
 ## Step 3. Retrieve each profile
 
+If you cannot access the web, say so. You can compare a profile the user supplies by following steps 4 onward. In step 8, give “user-supplied and unverified” as the source in place of a retrieval address. Never claim to have checked its website or to know whether a live profile exists.
+
 For an investor whose website is \`https://example.com/anything\`, the profile address is the same host with the path \`${WELL_KNOWN_PATH}\`:
 
 \`\`\`text

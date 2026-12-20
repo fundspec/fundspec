@@ -1,0 +1,9 @@
+{
+  "name": "fundspec-founders",
+  "displayName": "FundSpec for Founders",
+  "version": "1.0.0",
+  "description": "Find investors and compare your round with their published criteria. See matches, conflicts and details to confirm.",
+  "author": { "name": "FundSpec" },
+  "homepage": "https://fundspec.org/agents/#founders",
+  "license": "MIT"
+}
