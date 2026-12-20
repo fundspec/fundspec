@@ -39,7 +39,7 @@ export const EXAMPLE_INFO: ExampleInfo[] = [
     slug: 'vc',
     title: 'A seed-stage venture firm',
     short: 'Seed-stage venture firm',
-    summary: 'Listed stages, sectors and countries, a check range in US dollars, two exclusions, an open inbound policy with an application URL, and a portfolio of four investments, one of them past.',
+    summary: 'Listed stages, sectors and countries, a check range in US dollars, two exclusions, restrictions saying that its countries are a focus and gambling is a hard limit, an open inbound policy with an application URL, and a portfolio of four investments, one of them past.',
   },
   {
     slug: 'angel',
@@ -66,6 +66,12 @@ export const EXAMPLE_INFO: ExampleInfo[] = [
     summary: "One family's capital, invested through minority stakes and secondary purchases in any sector across two regions, at growth stage and in established businesses, by introduction only.",
   },
   {
+    slug: 'single-country',
+    title: 'A fund with a single-country mandate',
+    short: 'Single-country fund',
+    summary: 'A fund its investors limit to companies headquartered in one country, with four sectors it can never back. The restrictions let a founder elsewhere rule it out, and its listed sectors stay a focus.',
+  },
+  {
     slug: 'closed-fund',
     title: 'A closed fund',
     short: 'Closed fund',
@@ -90,5 +96,6 @@ export const INVALID_INFO: InvalidInfo[] = [
   { slug: 'min-greater-than-max', title: 'Minimum above maximum', problem: 'Passes the schema but breaks semantic rule S1.' },
   { slug: 'bad-model-and-ebitda', title: 'Wrong business model, EBITDA reversed', problem: '"business_models" is the text "B2B" where a list is needed, and the EBITDA minimum is above the maximum.' },
   { slug: 'bad-deal-and-revenue', title: 'Empty deal types, revenue reversed', problem: 'An empty "deal_types" list, and a revenue minimum above the maximum.' },
+  { slug: 'restriction-contradiction', title: 'Restriction that contradicts itself', problem: 'The only country allowed lies in a region that is never allowed, which breaks semantic rule S6, and a restriction uses "exclude" where "never" is meant.' },
   { slug: 'bad-date', title: 'Impossible date', problem: '"last_reviewed" is 30 February.' },
 ];

@@ -295,6 +295,69 @@ const modes = (field: string, anyLabel: string) => [
         </fieldset>
       </section>
 
+      <section class="form-group" aria-labelledby="g-h-restrictions">
+        <h2 id="g-h-restrictions">What you cannot invest in</h2>
+        <p>
+          Optional. Hard limits, such as a mandate from your own investors: deals you cannot do whatever the company. This
+          is separate from your focus above. It lets a founder you could never back rule you out, and tells the rest that
+          your focus is not a wall. A country here is where the company is headquartered, never anything about a person.
+        </p>
+        {[
+          {
+            key: 'restrictGeography',
+            legend: 'Country limits',
+            none: 'No hard limit on country',
+            placeholder: ['SA', 'PK'],
+            hint: `Two-letter ISO 3166-1 codes, separated by commas. The United Kingdom is GB. A region code covers a whole region: ${REGION_CODES.map((code) => `${code} ${REGION_NAMES[code]}`).join(', ')}.`,
+            capitalize: 'characters',
+          },
+          {
+            key: 'restrictSectors',
+            legend: 'Sector limits',
+            none: 'No hard limit on sector',
+            placeholder: ['fintech, healthcare', 'gambling, tobacco'],
+            hint: 'Sector names separated by commas. They are written as lowercase slugs, such as gambling or adult-content.',
+            capitalize: 'off',
+          },
+        ].map((limit) => (
+          <fieldset aria-describedby={`err-${limit.key}`}>
+            <legend>{limit.legend}</legend>
+            <div class="modes">
+              {[
+                { value: 'unstated', label: 'Not stated' },
+                { value: 'none', label: limit.none },
+                { value: 'list', label: 'Limits below' },
+              ].map((mode) => (
+                <label class="choice" for={`g-${limit.key}-${mode.value}`}>
+                  <input type="radio" id={`g-${limit.key}-${mode.value}`} name={`${limit.key}Mode`} value={mode.value} checked={mode.value === 'unstated'} />
+                  {mode.label}
+                </label>
+              ))}
+            </div>
+            <div data-list-for={`${limit.key}Mode`} style="margin-top:0.5rem">
+              <div class="row">
+                <div>
+                  <label for={`g-${limit.key}Only`}>Only these</label>
+                  <input type="text" id={`g-${limit.key}Only`} name={`${limit.key}Only`} placeholder={limit.placeholder[0]} spellcheck="false" autocapitalize={limit.capitalize} aria-describedby={`hint-${limit.key} err-${limit.key}`} />
+                </div>
+                <div>
+                  <label for={`g-${limit.key}Never`}>Never these</label>
+                  <input type="text" id={`g-${limit.key}Never`} name={`${limit.key}Never`} placeholder={limit.placeholder[1]} spellcheck="false" autocapitalize={limit.capitalize} aria-describedby={`hint-${limit.key} err-${limit.key}`} />
+                </div>
+              </div>
+              <p class="hint" id={`hint-${limit.key}`}>{limit.hint} Fill in one or both. Leave “Only these” empty if you can invest anywhere except the ones you never do.</p>
+            </div>
+            <p class="field-error" id={`err-${limit.key}`}></p>
+          </fieldset>
+        ))}
+        <div>
+          <label for="g-restrictionNotes">About these limits</label>
+          <textarea id="g-restrictionNotes" name="restrictionNotes" rows="2" maxlength="500" aria-describedby="hint-restrictionNotes err-restrictionNotes"></textarea>
+          <p class="hint" id="hint-restrictionNotes">Optional, up to 500 characters. For example who set them.</p>
+          <p class="field-error" id="err-restrictionNotes"></p>
+        </div>
+      </section>
+
       <section class="form-group" aria-labelledby="g-h-words">
         <h2 id="g-h-words">In your words</h2>
         <div>

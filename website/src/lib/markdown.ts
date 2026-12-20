@@ -162,6 +162,7 @@ function generator(): string {
 | \`revenue\` | \`{ "currency", "min", "max" }\`: the annual revenue of the companies backed, in whole units of an ISO 4217 currency, bounds inclusive. Revenue, not profit. |
 | \`ebitda\` | \`{ "currency", "min", "max" }\`: the annual EBITDA of the companies backed, shaped like \`revenue\`. Amounts may be negative. |
 | \`thesis\` | Plain text, up to 2,000 characters. |
+| \`restrictions\` | Hard limits the investor states it cannot go outside, apart from its focus. \`geography\` and \`sectors\` are each \`"none"\` (no hard limit) or an object with \`only\`, \`never\` or both; \`notes\` is plain text. Geography is where the company is headquartered, never a person's nationality. |
 | \`exclusions\` | A list of plain-text exclusions. An empty list states there are none. |
 | \`inbound\` | \`{ "policy", "apply_url", "notes" }\`. \`policy\` is one of ${code(INBOUND_POLICIES)}. \`apply_url\` is HTTPS. |
 | \`portfolio\` | A non-empty list of companies the investor says it has backed. Each entry has \`name\` and \`status\` (\`active\`: a stake is held today; \`past\`: it no longer is), and may have \`website\`, \`sectors\`, \`stage\`, \`country\` and \`year\`. A record, not a criterion, and it may be a selection. |
@@ -206,8 +207,9 @@ function validator(): string {
    - S3: \`website\` must not contain user information, a query or a fragment; \`inbound.apply_url\` and the \`website\` of a \`portfolio\` entry must not contain user information.
    - S4: the profile must not exceed 65,536 bytes as served.
    - S5: the \`year\` of a \`portfolio\` entry must not be later than the current year (one day of tolerance for time zones).
+   - S6: in \`restrictions.geography\` and \`restrictions.sectors\`, a value in \`only\` must not also be covered by \`never\`.
 
-A validator should also warn, without rejecting, when \`last_reviewed\` is more than 365 days old, when a country or currency code is not assigned, when two \`portfolio\` entries have the same name, when \`inbound.policy\` is \`closed\` but an \`apply_url\` is present, and when \`inbound.policy\` is \`open\` while \`status\` is \`paused\` or \`closed\`.
+A validator should also warn, without rejecting, when \`last_reviewed\` is more than 365 days old, when a country or currency code is not assigned, when two \`portfolio\` entries have the same name, when \`sectors\` or \`geography\` lists something \`restrictions\` excludes, when \`inbound.policy\` is \`closed\` but an \`apply_url\` is present, and when \`inbound.policy\` is \`open\` while \`status\` is \`paused\` or \`closed\`.
 
 ## What is not checked
 

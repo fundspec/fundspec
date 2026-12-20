@@ -1,0 +1,50 @@
+{
+  "$schema": "https://fundspec.org/schema/v0.1.json",
+  "fundspec": "0.1",
+  "name": "Najd Example Ventures",
+  "website": "https://najd.example",
+  "investor_type": "vc",
+  "status": "active",
+  "stages": [
+    "seed",
+    "series-a"
+  ],
+  "sectors": [
+    "fintech",
+    "logistics",
+    "e-commerce"
+  ],
+  "geography": [
+    "SA"
+  ],
+  "deal_types": [
+    "minority"
+  ],
+  "check": {
+    "currency": "SAR",
+    "min": 2000000,
+    "max": 15000000
+  },
+  "restrictions": {
+    "geography": {
+      "only": [
+        "SA"
+      ]
+    },
+    "sectors": {
+      "never": [
+        "alcohol",
+        "gambling",
+        "tobacco",
+        "weapons"
+      ]
+    },
+    "notes": "Set by the fund's limited partners in its mandate. The fund cannot make an exception."
+  },
+  "thesis": "We back founders building for the Saudi market, from seed to Series A. The sectors we list are a focus: we will look at a strong company outside them. Our restrictions are a limit.",
+  "inbound": {
+    "policy": "open",
+    "apply_url": "https://najd.example/apply"
+  },
+  "last_reviewed": "2026-12-01"
+}

@@ -20,6 +20,8 @@ import {
 
 export type CriterionMode = 'unstated' | 'any' | 'list';
 export type ExclusionsMode = 'unstated' | 'none' | 'list';
+/** A hard limit: not stated, stated as none, or given in the `only` and `never` fields. */
+export type LimitMode = 'unstated' | 'none' | 'list';
 
 /** One investment as typed. Every value is text until the profile is built. */
 export interface PortfolioRow {
@@ -71,6 +73,15 @@ export interface FormState {
   ebitdaCurrency: string;
   ebitdaMin: string;
   ebitdaMax: string;
+  restrictGeographyMode: LimitMode;
+  /** Country and region codes as typed, separated by commas or spaces. */
+  restrictGeographyOnly: string;
+  restrictGeographyNever: string;
+  restrictSectorsMode: LimitMode;
+  /** Sector slugs or names as typed, separated by commas. */
+  restrictSectorsOnly: string;
+  restrictSectorsNever: string;
+  restrictionNotes: string;
   thesis: string;
   exclusionsMode: ExclusionsMode;
   /** One exclusion per line. */
@@ -113,6 +124,13 @@ export function emptyState(today: string): FormState {
     ebitdaCurrency: 'USD',
     ebitdaMin: '',
     ebitdaMax: '',
+    restrictGeographyMode: 'unstated',
+    restrictGeographyOnly: '',
+    restrictGeographyNever: '',
+    restrictSectorsMode: 'unstated',
+    restrictSectorsOnly: '',
+    restrictSectorsNever: '',
+    restrictionNotes: '',
     thesis: '',
     exclusionsMode: 'unstated',
     exclusions: '',
@@ -185,6 +203,21 @@ function amountRange(currency: string, minText: string, maxText: string): Record
   return range;
 }
 
+/** One side of `restrictions` as typed: "none", or an object holding the lists that were filled in. */
+function limit(mode: LimitMode, onlyText: string, neverText: string, parse: (text: string) => string[]): unknown {
+  if (mode === 'none') return 'none';
+  if (mode !== 'list') return undefined;
+  const result: Record<string, unknown> = {};
+  const only = unique(parse(onlyText));
+  const never = unique(parse(neverText));
+  if (only.length > 0) result.only = only;
+  if (never.length > 0) result.never = never;
+  return result;
+}
+
+const parseCodes = (text: string) => splitList(text, /[\s,;]+/).map((code) => code.toUpperCase());
+const parseSlugs = (text: string) => splitList(text, /[,\n]+/).map(slugify).filter(Boolean);
+
 /** Build a profile object from the form. Optional members left blank are omitted. */
 export function formToProfile(state: FormState): Record<string, unknown> {
   const profile: Record<string, unknown> = {};
@@ -225,6 +258,15 @@ export function formToProfile(state: FormState): Record<string, unknown> {
   if (revenue) profile.revenue = revenue;
   const ebitda = amountRange(state.ebitdaCurrency, state.ebitdaMin, state.ebitdaMax);
   if (ebitda) profile.ebitda = ebitda;
+
+  const restrictions: Record<string, unknown> = {};
+  const place = limit(state.restrictGeographyMode, state.restrictGeographyOnly, state.restrictGeographyNever, parseCodes);
+  if (place !== undefined) restrictions.geography = place;
+  const field = limit(state.restrictSectorsMode, state.restrictSectorsOnly, state.restrictSectorsNever, parseSlugs);
+  if (field !== undefined) restrictions.sectors = field;
+  const restrictionNotes = state.restrictionNotes.trim();
+  if (restrictionNotes) restrictions.notes = restrictionNotes;
+  if (Object.keys(restrictions).length > 0) profile.restrictions = restrictions;
 
   const thesis = state.thesis.trim();
   if (thesis) profile.thesis = thesis;
@@ -282,6 +324,7 @@ const KNOWN_MEMBERS = new Set([
   'check',
   'revenue',
   'ebitda',
+  'restrictions',
   'thesis',
   'exclusions',
   'inbound',
@@ -381,6 +424,30 @@ export function profileToForm(profile: unknown, today: string): ImportResult {
     state.checkMax = text(profile.check.max);
   } else if ('check' in profile) ignored.push('check');
 
+  if (isRecord(profile.restrictions)) {
+    const source = profile.restrictions;
+    let dropped = Object.keys(source).some((key) => !['geography', 'sectors', 'notes'].includes(key));
+    const read = (value: unknown, separator: string): { mode: LimitMode; only: string; never: string } => {
+      if (value === 'none') return { mode: 'none', only: '', never: '' };
+      if (isRecord(value)) {
+        if (Object.keys(value).some((key) => key !== 'only' && key !== 'never')) dropped = true;
+        return { mode: 'list', only: strings(value.only).join(separator), never: strings(value.never).join(separator) };
+      }
+      if (value !== undefined) dropped = true;
+      return { mode: 'unstated', only: '', never: '' };
+    };
+    const place = read(source.geography, ', ');
+    state.restrictGeographyMode = place.mode;
+    state.restrictGeographyOnly = place.only;
+    state.restrictGeographyNever = place.never;
+    const field = read(source.sectors, ', ');
+    state.restrictSectorsMode = field.mode;
+    state.restrictSectorsOnly = field.only;
+    state.restrictSectorsNever = field.never;
+    state.restrictionNotes = text(source.notes);
+    if (dropped) ignored.push('restrictions (some values)');
+  } else if ('restrictions' in profile) ignored.push('restrictions');
+
   state.thesis = text(profile.thesis);
 
   if (Array.isArray(profile.exclusions)) {
@@ -452,6 +519,9 @@ export function fieldForPointer(pointer: string): string | undefined {
     [/^\/check\/currency$/, 'checkCurrency'],
     [/^\/check\/max$/, 'checkMax'],
     [/^\/check(\/min)?$/, 'checkMin'],
+    [/^\/restrictions\/geography(\/|$)/, 'restrictGeography'],
+    [/^\/restrictions\/sectors(\/|$)/, 'restrictSectors'],
+    [/^\/restrictions(\/notes)?$/, 'restrictionNotes'],
     [/^\/thesis$/, 'thesis'],
     [/^\/exclusions(\/|$)/, 'exclusions'],
     [/^\/inbound\/apply_url$/, 'applyUrl'],

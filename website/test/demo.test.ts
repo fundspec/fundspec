@@ -29,7 +29,7 @@ describe('the matching demo', () => {
 
   it('reports counts and never a score', () => {
     const html = renderReport(load('vc'), query());
-    expect(html).toContain('6 match');
+    expect(html).toContain('8 match');
     expect(html).toContain('0 conflict');
     expect(html).toContain('1 to confirm');
     expect(html).not.toMatch(/\d+\s*%\s*(match|fit)|confidence|score:/i);
@@ -98,5 +98,20 @@ describe('highlightJson', () => {
     expect(html).not.toContain('<b>');
     const plain = html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
     expect(plain).toBe(source);
+  });
+});
+
+describe('restrictions in the demo', () => {
+  it('says when a stated restriction rules the round out, as the investor\'s statement', () => {
+    const html = renderReport(load('single-country'), query({ country: 'PK', check: { amount: 5000000, currency: 'SAR' } }));
+    expect(html).toContain('Ruled out by a stated restriction');
+    expect(html).toContain('not a verified fact');
+    expect(html).toContain('<span class="path">restrictions.geography.only</span>');
+  });
+
+  it('does not say so for a miss on focus alone', () => {
+    const html = renderReport(load('vc'), query({ country: 'DE' }));
+    expect(html).not.toContain('Ruled out by a stated restriction');
+    expect(html).toContain('no hard limit');
   });
 });

@@ -35,12 +35,15 @@ describe('matching the seed VC example', () => {
       ['status', 'match'],
       ['stage', 'match'],
       ['sector', 'match'],
+      ['sector-restriction', 'match'],
       ['geography', 'match'],
+      ['geography-restriction', 'match'],
       ['check', 'match'],
       ['exclusions', 'confirm'],
       ['freshness', 'match'],
     ]);
-    expect(report.counts).toEqual({ match: 6, conflict: 0, confirm: 1 });
+    expect(report.counts).toEqual({ match: 8, conflict: 0, confirm: 1 });
+    expect(report.ruledOut).toBe(false);
   });
 
   it('cites the published fields behind each finding', () => {
@@ -285,5 +288,85 @@ describe('portfolio context', () => {
     const context = matchProfile(profile, query).portfolio!;
     expect(context.related).toEqual([]);
     expect(context.summary).toContain('3 investments: 2 active and 1 past');
+  });
+});
+
+describe('restrictions', () => {
+  const fund = load('single-country');
+
+  it('rules out a company headquartered outside the only country allowed', () => {
+    const report = matchProfile(fund, query({ country: 'PK', check: { amount: 5000000, currency: 'SAR' } }));
+    const result = finding(report, 'geography-restriction');
+    expect(result.outcome).toBe('conflict');
+    expect(result.binding).toBe(true);
+    expect(result.summary).toContain('states that it can invest only in');
+    expect(result.evidence).toEqual([
+      { path: 'restrictions.geography.only', value: ['SA'] },
+      { path: 'restrictions.notes', value: "Set by the fund's limited partners in its mandate. The fund cannot make an exception." },
+    ]);
+    expect(report.ruledOut).toBe(true);
+  });
+
+  it('does not rule out a company inside the limits', () => {
+    const report = matchProfile(fund, query({ country: 'SA', check: { amount: 5000000, currency: 'SAR' } }));
+    expect(outcome(report, 'geography-restriction')).toBe('match');
+    expect(outcome(report, 'sector-restriction')).toBe('match');
+    expect(report.ruledOut).toBe(false);
+  });
+
+  it('rules out a company in a sector that is never allowed, whatever else it does', () => {
+    const report = matchProfile(fund, query({ country: 'SA', sectors: ['fintech', 'gambling'] }));
+    expect(outcome(report, 'sector')).toBe('match');
+    expect(outcome(report, 'sector-restriction')).toBe('conflict');
+    expect(report.ruledOut).toBe(true);
+  });
+
+  it('keeps a miss on focus apart from a hard limit', () => {
+    const report = matchProfile(fund, query({ country: 'SA', sectors: ['healthcare'] }));
+    expect(outcome(report, 'sector')).toBe('conflict');
+    expect(finding(report, 'sector').binding).toBeUndefined();
+    expect(outcome(report, 'sector-restriction')).toBe('match');
+    expect(report.ruledOut).toBe(false);
+  });
+
+  it('says so when the investor states it has no hard limit', () => {
+    const report = matchProfile(load('vc'), query({ country: 'DE' }));
+    expect(outcome(report, 'geography')).toBe('conflict');
+    expect(outcome(report, 'geography-restriction')).toBe('match');
+    expect(finding(report, 'geography-restriction').summary).toContain('no hard limit');
+    expect(report.ruledOut).toBe(false);
+  });
+
+  it('reports nothing about restrictions the profile does not state', () => {
+    const report = matchProfile(profile({ geography: ['US'] }), query({ country: 'DE' }));
+    expect(report.findings.some((entry) => entry.binding)).toBe(false);
+    expect(report.ruledOut).toBe(false);
+  });
+
+  it('applies never to a region, and never within only', () => {
+    const asia = profile({ restrictions: { geography: { never: ['142'] } } });
+    expect(outcome(matchProfile(asia, query({ country: 'PK' })), 'geography-restriction')).toBe('conflict');
+    expect(outcome(matchProfile(asia, query({ country: 'DE' })), 'geography-restriction')).toBe('match');
+    const europe = profile({ restrictions: { geography: { only: ['150'], never: ['GB'] } } });
+    expect(outcome(matchProfile(europe, query({ country: 'GB' })), 'geography-restriction')).toBe('conflict');
+    expect(outcome(matchProfile(europe, query({ country: 'FR' })), 'geography-restriction')).toBe('match');
+    expect(outcome(matchProfile(europe, query({ country: 'US' })), 'geography-restriction')).toBe('conflict');
+  });
+
+  it('asks for confirmation when sectors cannot be compared', () => {
+    const limited = profile({ restrictions: { sectors: { only: ['fintech'] } } });
+    expect(outcome(matchProfile(limited, query({ sectors: ['fintech', 'ai'] })), 'sector-restriction')).toBe('confirm');
+    expect(outcome(matchProfile(limited, query({ sectors: ['ai'] })), 'sector-restriction')).toBe('conflict');
+    expect(outcome(matchProfile(limited, query({ sectors: ['payments'] })), 'sector-restriction')).toBe('confirm');
+    const { sectors: _unused, ...noSectors } = query();
+    expect(outcome(matchProfile(limited, noSectors), 'sector-restriction')).toBe('confirm');
+    const casino = profile({ restrictions: { sectors: { never: ['gambling'] } } });
+    expect(outcome(matchProfile(casino, query({ sectors: ['casinos'] })), 'sector-restriction')).toBe('confirm');
+  });
+
+  it('counts restriction findings like any other', () => {
+    const report = matchProfile(fund, query({ country: 'PK' }));
+    const total = report.counts.match + report.counts.conflict + report.counts.confirm;
+    expect(total).toBe(report.findings.length);
   });
 });

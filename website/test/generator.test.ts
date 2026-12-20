@@ -270,3 +270,49 @@ describe('portfolio rows', () => {
     expect(profileToForm({ fundspec: '0.1', portfolio: 'none' }, TODAY).ignored).toContain('portfolio');
   });
 });
+
+describe('restrictions in the generator', () => {
+  const state = () => ({ ...emptyState(TODAY), name: 'A', website: 'https://a.example', investorType: 'vc' });
+
+  it('leaves restrictions out until something is stated', () => {
+    expect('restrictions' in formToProfile(state())).toBe(false);
+  });
+
+  it('writes "none", only and never from what was typed', () => {
+    const profile = formToProfile({
+      ...state(),
+      restrictGeographyMode: 'list',
+      restrictGeographyOnly: 'sa, 142',
+      restrictGeographyNever: ' pk ',
+      restrictSectorsMode: 'none',
+      restrictionNotes: ' Set by our investors. ',
+    });
+    expect(profile.restrictions).toEqual({
+      geography: { only: ['SA', '142'], never: ['PK'] },
+      sectors: 'none',
+      notes: 'Set by our investors.',
+    });
+  });
+
+  it('turns sector names into slugs and omits an empty side', () => {
+    const profile = formToProfile({ ...state(), restrictSectorsMode: 'list', restrictSectorsNever: 'Gambling, Adult Content' });
+    expect(profile.restrictions).toEqual({ sectors: { never: ['gambling', 'adult-content'] } });
+  });
+
+  it('shows an empty limit as an error on its own field', () => {
+    const profile = formToProfile({ ...state(), restrictGeographyMode: 'list' });
+    const issue = validateProfile(profile, { today: TODAY }).issues.find((entry) => entry.severity === 'error');
+    expect(issue?.code).toBe('restriction-empty');
+    expect(fieldForPointer(issue!.pointer)).toBe('restrictGeography');
+    expect(fieldForPointer('/restrictions/sectors/never/0')).toBe('restrictSectors');
+    expect(fieldForPointer('/restrictions/notes')).toBe('restrictionNotes');
+  });
+
+  it('says what an import could not keep', () => {
+    const { state: imported, ignored } = profileToForm({ fundspec: '0.1', restrictions: { geography: { only: ['SA'], except: ['PK'] }, stages: 'none' } }, TODAY);
+    expect(imported.restrictGeographyMode).toBe('list');
+    expect(imported.restrictGeographyOnly).toBe('SA');
+    expect(ignored).toContain('restrictions (some values)');
+    expect(profileToForm({ fundspec: '0.1', restrictions: 'none' }, TODAY).ignored).toContain('restrictions');
+  });
+});
