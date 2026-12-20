@@ -20,11 +20,13 @@ import type { ErrorObject, ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import schema from '../../spec/v0.1/schema.json';
 import { currentYear, daysBetween, parseDate, todayUTC } from './dates.ts';
-import { REGION_CODES, REGION_NAMES, isKnownCountry, isRegionCode, regionContains } from './regions.ts';
+import { REGION_CODES, REGION_NAMES, isKnownCountry, isRegionCode, placeCovers, regionContains } from './regions.ts';
 import {
   CANONICAL_KEY_ORDER,
+  LIMIT_KEY_ORDER,
   MAX_PROFILE_BYTES,
   PORTFOLIO_KEY_ORDER,
+  RESTRICTIONS_KEY_ORDER,
   SCHEMA_URL,
   STALE_AFTER_DAYS,
   SUPPORTED_VERSION,
@@ -375,6 +377,11 @@ function criterionName(pointer: string): string {
   return pointer.split('/')[1] ?? 'value';
 }
 
+/** Matches `/restrictions/geography` and `/restrictions/sectors`. */
+const LIMIT_POINTER = /^\/restrictions\/(geography|sectors)$/;
+/** Matches the `only` and `never` lists of a limit. */
+const LIMIT_LIST_POINTER = /^\/restrictions\/(geography|sectors)\/(only|never)$/;
+
 function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefined {
   const { keyword, instancePath: pointer, schemaPath } = error;
   const params = error.params as Record<string, unknown>;
@@ -425,6 +432,16 @@ function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefin
       }
       const extra = String(params.additionalProperty);
       const at = `${pointer}/${escapeToken(extra)}`;
+      if (LIMIT_POINTER.test(pointer)) {
+        const aliases: Record<string, string> = { include: 'only', allow: 'only', allowed: 'only', exclude: 'never', excluded: 'never', except: 'never', not: 'never' };
+        const meant = aliases[extra.toLowerCase()] ?? nearest(extra, LIMIT_KEY_ORDER);
+        return make(
+          'unknown-field',
+          at,
+          `"${extra}" is not a field in "${pointerToPath(pointer)}".`,
+          meant ? `Did you mean "${meant}"? A restriction has "only", "never" or both.` : 'Remove the field. A restriction has "only", "never" or both.',
+        );
+      }
       const parent = getAt(
         schema,
         pointer === '' ? '/properties' : /^\/portfolio\/\d+$/.test(pointer) ? '/properties/portfolio/items/properties' : `/properties${pointer}/properties`,
@@ -459,6 +476,14 @@ function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefin
           pointer,
           '"$schema" does not point at the FundSpec 0.1 schema.',
           `Set "$schema": "${SCHEMA_URL}", or remove the field.`,
+        );
+      }
+      if (LIMIT_POINTER.test(pointer)) {
+        return make(
+          'restriction-string',
+          pointer,
+          `The only text value allowed for "${pointerToPath(pointer)}" is "none", but it is ${quote(value)}.`,
+          'Write "none" to state that there is no hard limit, or use an object such as { "only": [...] } or { "never": [...] }.',
         );
       }
       const hint = typeof value === 'string' && /^(all|every|everything|agnostic|global|worldwide|\*)$/i.test(value);
@@ -501,6 +526,14 @@ function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefin
           'Write "any" for no restriction, use a list such as ["seed"], or remove the field if you do not want to state it.',
         );
       }
+      if (LIMIT_POINTER.test(pointer)) {
+        return make(
+          'restriction-type',
+          pointer,
+          `"${pointerToPath(pointer)}" must be the string "none" or an object with "only", "never" or both.`,
+          'Write "none" if there is no hard limit, use an object such as { "never": [...] }, or remove the field if you do not want to state it.',
+        );
+      }
       if (/^\/portfolio\/\d+\/year$/.test(pointer)) {
         return make(
           'year-type',
@@ -537,6 +570,14 @@ function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefin
       if (/^\/portfolio\/\d+\/sectors$/.test(pointer)) {
         return make('empty-list', pointer, 'The list of sectors for this investment is empty.', 'List at least one sector, or remove "sectors" from the entry.');
       }
+      if (LIMIT_LIST_POINTER.test(pointer)) {
+        return make(
+          'empty-list',
+          pointer,
+          `"${pointerToPath(pointer)}" is an empty list, which does not say what the limit is.`,
+          `List at least one value, or remove "${pointer.split('/')[3]}".`,
+        );
+      }
       return make(
         'empty-list',
         pointer,
@@ -556,6 +597,22 @@ function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefin
       );
 
     case 'minProperties':
+      if (pointer === '/restrictions') {
+        return make(
+          'restrictions-empty',
+          pointer,
+          '"restrictions" is empty, which does not say whether the investor has any hard limits.',
+          'Add "geography", "sectors" or "notes", or remove "restrictions" if you do not want to state any.',
+        );
+      }
+      if (LIMIT_POINTER.test(pointer)) {
+        return make(
+          'restriction-empty',
+          pointer,
+          `"${pointerToPath(pointer)}" is an empty object, which does not say what the limit is.`,
+          'Add "only", "never" or both, or write "none" to state that there is no hard limit.',
+        );
+      }
       if (pointer === '/revenue' || pointer === '/ebitda') {
         const member = pointer.slice(1);
         return make(
@@ -637,7 +694,7 @@ function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefin
           /^[A-Z]{3}$/.test(upper) ? `Write the code in capitals: "${upper}".` : 'Use a three-letter code in capitals, such as "USD", "EUR" or "GBP".',
         );
       }
-      if (/^\/(sectors|portfolio\/\d+\/sectors)\/\d+$/.test(pointer)) {
+      if (/^\/(sectors|portfolio\/\d+\/sectors|restrictions\/sectors\/(only|never))\/\d+$/.test(pointer)) {
         const slug = text
           .toLowerCase()
           .replace(/&/g, ' and ')
@@ -661,7 +718,7 @@ function describeSchemaError(error: ErrorObject, root: unknown): Issue | undefin
             : 'Use a two-letter ISO 3166-1 country code in capitals, such as "US". The United Kingdom is "GB".',
         );
       }
-      if (pointer.startsWith('/geography/')) {
+      if (pointer.startsWith('/geography/') || /^\/restrictions\/geography\/(only|never)\/\d+$/.test(pointer)) {
         const upper = text.toUpperCase();
         const region = REGION_CODES.find((code) => REGION_NAMES[code].toLowerCase() === text.toLowerCase());
         let fix = `Use a two-letter ISO 3166-1 country code such as "US", or a region code: ${REGION_LIST}.`;
@@ -848,6 +905,104 @@ function semanticIssues(value: Record<string, unknown>, today: string): Issue[] 
     });
   }
 
+  const restrictions = value.restrictions;
+  if (isPlainObject(restrictions)) {
+    const codes = (list: unknown) => (Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : []);
+    const countryFix = 'Check the code against ISO 3166-1 alpha-2. The United Kingdom is "GB", not "UK".';
+
+    const place = restrictions.geography;
+    if (isPlainObject(place)) {
+      const only = codes(place.only);
+      const never = codes(place.never);
+      const covered = (code: string, by: string) => placeCovers(by, code);
+      for (const [key, list] of [['only', only], ['never', never]] as const) {
+        list.forEach((code, index) => {
+          if (/^[A-Z]{2}$/.test(code) && !isKnownCountry(code)) {
+            warning('country-unknown', `/restrictions/geography/${key}/${index}`, `"${code}" is not a country code this validator recognises.`, countryFix);
+          }
+        });
+      }
+      only.forEach((code, index) => {
+        const by = never.find((other) => covered(code, other));
+        if (by !== undefined) {
+          error(
+            'restriction-only-and-never',
+            `/restrictions/geography/only/${index}`,
+            by === code ? `"${code}" is in both "only" and "never".` : `"${code}" is in "only", but "never" rules out region ${by}, which contains it.`,
+            'Remove it from one of the two lists. A place cannot be both the only one allowed and never allowed.',
+          );
+        }
+      });
+      if (only.length > 0) {
+        never.forEach((code, index) => {
+          if (only.some((other) => covered(code, other)) || !(isRegionCode(code) || isKnownCountry(code))) return;
+          if (isRegionCode(code) && only.some((other) => covered(other, code))) return;
+          warning(
+            'restriction-never-redundant',
+            `/restrictions/geography/never/${index}`,
+            `"${code}" is already ruled out, because it is not within "only".`,
+            'Remove it from "never". Listing it is allowed but redundant.',
+          );
+        });
+      }
+
+      const ruledOut = (code: string) =>
+        never.some((other) => covered(code, other)) || (only.length > 0 && !isRegionCode(code) && !only.some((other) => covered(code, other)));
+      if (value.geography === 'any' && only.length > 0) {
+        warning(
+          'focus-wider-than-restriction',
+          '/geography',
+          '"geography" is "any", but "restrictions.geography.only" limits where the investor can invest.',
+          'List the places you focus on in "geography", or remove it. Consumers apply the restriction either way.',
+        );
+      } else if (Array.isArray(value.geography)) {
+        value.geography.forEach((code, index) => {
+          if (typeof code !== 'string' || !(isRegionCode(code) || isKnownCountry(code)) || !ruledOut(code)) return;
+          warning(
+            'focus-outside-restriction',
+            `/geography/${index}`,
+            `"${code}" is listed in "geography", but "restrictions.geography" rules it out.`,
+            'Remove it from "geography", or correct the restriction. Consumers apply the restriction.',
+          );
+        });
+      }
+    }
+
+    const field = restrictions.sectors;
+    if (isPlainObject(field)) {
+      const only = codes(field.only);
+      const never = codes(field.never);
+      only.forEach((slug, index) => {
+        if (!never.includes(slug)) return;
+        error(
+          'restriction-only-and-never',
+          `/restrictions/sectors/only/${index}`,
+          `"${slug}" is in both "only" and "never".`,
+          'Remove it from one of the two lists. A sector cannot be both the only one allowed and never allowed.',
+        );
+      });
+      if (value.sectors === 'any' && only.length > 0) {
+        warning(
+          'focus-wider-than-restriction',
+          '/sectors',
+          '"sectors" is "any", but "restrictions.sectors.only" limits which sectors the investor can invest in.',
+          'List the sectors you focus on in "sectors", or remove it. Consumers apply the restriction either way.',
+        );
+      } else if (Array.isArray(value.sectors)) {
+        value.sectors.forEach((slug, index) => {
+          if (typeof slug !== 'string') return;
+          if (!never.includes(slug) && (only.length === 0 || only.includes(slug))) return;
+          warning(
+            'focus-outside-restriction',
+            `/sectors/${index}`,
+            `"${slug}" is listed in "sectors", but "restrictions.sectors" rules it out.`,
+            'Remove it from "sectors", or correct the restriction. Consumers apply the restriction.',
+          );
+        });
+      }
+    }
+  }
+
   const portfolio = value.portfolio;
   if (Array.isArray(portfolio)) {
     const latest = currentYear(today);
@@ -1003,6 +1158,24 @@ export function formatProfile(profile: Record<string, unknown>): string {
       for (const key of Object.keys(entry)) if (!(key in sorted)) sorted[key] = entry[key];
       return sorted;
     });
+  }
+  if (isPlainObject(ordered.restrictions)) {
+    const source = ordered.restrictions;
+    const sorted: Record<string, unknown> = {};
+    for (const key of RESTRICTIONS_KEY_ORDER) {
+      if (!(key in source)) continue;
+      const limit = source[key];
+      if (!isPlainObject(limit)) {
+        sorted[key] = limit;
+        continue;
+      }
+      const inner: Record<string, unknown> = {};
+      for (const name of LIMIT_KEY_ORDER) if (name in limit) inner[name] = limit[name];
+      for (const name of Object.keys(limit)) if (!(name in inner)) inner[name] = limit[name];
+      sorted[key] = inner;
+    }
+    for (const key of Object.keys(source)) if (!(key in sorted)) sorted[key] = source[key];
+    ordered.restrictions = sorted;
   }
   for (const key of Object.keys(profile)) if (!(key in ordered)) ordered[key] = profile[key];
   return `${JSON.stringify(ordered, null, 2)}\n`;

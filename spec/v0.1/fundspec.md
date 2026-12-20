@@ -58,6 +58,7 @@ A **publisher** or **consumer** conforms if it satisfies every requirement place
 - **Criterion:** A member of a profile that limits which companies the investor backs: `stages`, `sectors`, `geography`, `business_models`, `deal_types`, `check`, `revenue`, `ebitda` or `exclusions`.
 - **Round:** A single financing of a company, usually made up of checks from several investors. A transaction in which one investor buys all or most of a company is a round with one check.
 - **Check:** The amount one investor puts into one round. A check is not the size of the round.
+- **Restriction:** A hard limit the investor states it cannot go outside, such as a mandate set by its own investors. Restrictions are published in `restrictions`, apart from the criteria that describe the investor's focus.
 - **Not stated:** The profile says nothing about a criterion, because the member is absent.
 - **Unrestricted:** The profile says explicitly that a criterion places no limit, with the value `"any"`.
 
@@ -179,6 +180,7 @@ All text values are plain text. A consumer MUST NOT interpret them as HTML, Mark
 | [`check`](#check) | no | object | Size of a single initial investment |
 | [`revenue`](#revenue) | no | object | Annual revenue of the companies backed |
 | [`ebitda`](#ebitda) | no | object | Annual EBITDA of the companies backed |
+| [`restrictions`](#restrictions) | no | object | Hard limits the investor states it cannot go outside |
 | [`thesis`](#thesis) | no | string | What the investor looks for, in prose |
 | [`exclusions`](#exclusions) | no | list | What the investor does not back |
 | [`inbound`](#inbound) | no | object | How to approach the investor |
@@ -270,6 +272,29 @@ OPTIONAL. An object describing the annual EBITDA (earnings before interest, taxe
 
 At least one of `min` and `max` MUST be present. See [EBITDA range](#ebitda-range) for units and interpretation.
 
+### `restrictions`
+
+OPTIONAL. An object stating hard limits: investments the investor states it cannot make, whatever the merits of the company. A limit set on a fund by its own investors is the usual case. `restrictions` is separate from `sectors` and `geography`, which describe what the investor focuses on. See [Focus and restrictions](#focus-and-restrictions).
+
+| Member | Required | Type | Meaning |
+| --- | --- | --- | --- |
+| `geography` | no | `"none"` or object | Limits on where a company is headquartered |
+| `sectors` | no | `"none"` or object | Limits on the sectors a company is in |
+| `notes` | no | string | Plain text about the restrictions, 1 to 500 characters, such as who set them |
+
+At least one member MUST be present. `geography` and `sectors` are each either the string `"none"`, which states that the investor has no hard limit of that kind, or an object with at least one of:
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `only` | list | The investor states it cannot invest outside these values |
+| `never` | list | The investor states it cannot invest in these values |
+
+Each list is non-empty and holds distinct values. For `geography` the values are [geography codes](#geography-codes), up to 300 in a list, and they describe where a company is headquartered, as [`geography`](#geography) does. For `sectors` they are [sector slugs](#sector-slugs), up to 50 in a list. When both lists are present, `never` takes values away from `only`: `{ "only": ["150"], "never": ["GB"] }` is Europe without the United Kingdom.
+
+A geography restriction describes companies. A publisher MUST NOT use it, or `notes`, to state a limit on the nationality, origin or residence of founders or of any other person, and a consumer MUST NOT read it as one.
+
+`notes` is written for people. A consumer MAY show it, MUST attribute it to the investor, and MUST NOT derive a match or a conflict from it alone.
+
 ### `thesis`
 
 OPTIONAL. A plain-text statement of what the investor looks for, 1 to 2,000 characters. It is written for people. A consumer MAY show it or summarise it, MUST attribute it to the investor, and MUST NOT derive a match or a conflict from it alone.
@@ -329,6 +354,30 @@ An empty list is invalid, because it could be read as either "nothing" or "no re
 A consumer MUST NOT treat a criterion that is not stated as unrestricted, and MUST NOT treat it as a conflict.
 
 For `exclusions`, an absent member means not stated and an empty list means the investor states it has none.
+
+### Focus and restrictions
+
+`sectors` and `geography` state the investor's **focus**: what it looks for. A listed criterion does not say how firm the list is. One investor will never look outside it, and another will for the right company.
+
+[`restrictions`](#restrictions) states **hard limits**: what the investor says it cannot do. It lets a founder rule an investor out, or learn that being outside the investor's focus is not the end of the question.
+
+Each of `restrictions.geography` and `restrictions.sectors` is in exactly one of three states:
+
+| The member is | It means | A consumer concludes |
+| --- | --- | --- |
+| absent | **Not stated.** The investor has not said whether it has a hard limit. | Nothing. A listed focus may or may not be firm. |
+| `"none"` | **No hard limit.** The investor states that it has none of this kind. | A company outside the focus is not ruled out. |
+| an object | **Restricted.** The investor states the limits in `only`, `never` or both. | A company the limits exclude is ruled out. |
+
+A company is **excluded by a restriction** when a value that describes it is covered by `never`, or when `only` is present and does not cover it. For geography the value is the country the company is headquartered in, and a region code covers every country in the region. For sectors, a company in several sectors is excluded by `never` when any one of them is listed.
+
+Restrictions and focus are read together, and the restriction governs:
+
+- `"any"` in `sectors` or `geography` means any value the restrictions allow. `"geography": "any"` with `"never": ["PK"]` reads as anywhere except Pakistan.
+- A restriction does not widen the focus. A company that the restrictions allow and the focus does not cover is still outside the focus.
+- An absent `restrictions` member, or an absent member inside it, MUST NOT be read as `"none"`.
+
+`exclusions` remains the place for anything that cannot be written as a country, a region or a sector slug. It is free text and is never compared mechanically.
 
 ### Check range
 
@@ -463,7 +512,9 @@ Open vocabulary for [`sectors`](#sectors). A slug is 1 to 50 characters of lower
 
 A publisher SHOULD use the recommended slugs below where one fits, and MAY use others where none does.
 
-`ai`, `advertising-marketing`, `biotech`, `business-services`, `climate`, `consumer`, `consumer-goods`, `crypto`, `cybersecurity`, `data-infrastructure`, `defense`, `developer-tools`, `e-commerce`, `education`, `energy`, `enterprise-software`, `financial-services`, `fintech`, `food-agriculture`, `future-of-work`, `gaming`, `govtech`, `hardware`, `healthcare`, `hospitality`, `industrial`, `insurance`, `legal`, `logistics`, `marketplaces`, `media`, `medical-devices`, `mobility`, `pharma`, `quantum`, `real-estate`, `retail`, `robotics`, `semiconductors`, `social-impact`, `space`, `sports`, `telecom`, `travel`, `wellness`
+`ai`, `adult-content`, `advertising-marketing`, `alcohol`, `biotech`, `business-services`, `cannabis`, `climate`, `consumer`, `consumer-goods`, `crypto`, `cybersecurity`, `data-infrastructure`, `defense`, `developer-tools`, `e-commerce`, `education`, `energy`, `enterprise-software`, `financial-services`, `fintech`, `food-agriculture`, `future-of-work`, `gambling`, `gaming`, `govtech`, `hardware`, `healthcare`, `hospitality`, `industrial`, `insurance`, `legal`, `logistics`, `marketplaces`, `media`, `medical-devices`, `mobility`, `pharma`, `quantum`, `real-estate`, `retail`, `robotics`, `semiconductors`, `social-impact`, `space`, `sports`, `telecom`, `tobacco`, `travel`, `weapons`, `wellness`
+
+`gaming` is video games and `gambling` is betting and games of chance. `adult-content`, `alcohol`, `cannabis`, `gambling`, `tobacco` and `weapons` are in the list mainly so that [`restrictions`](#restrictions) written by different investors can be compared.
 
 Sectors overlap and companies span several. A consumer comparing a company with a list of slugs:
 
@@ -515,11 +566,14 @@ The JSON Schema cannot express every requirement. A profile MUST also satisfy th
 | S3 | `website` MUST NOT contain user information, a query or a fragment. `inbound.apply_url` and the `website` of a `portfolio` entry MUST NOT contain user information. |
 | S4 | The profile MUST NOT exceed 65,536 bytes as served. |
 | S5 | The `year` of a `portfolio` entry MUST NOT be later than the current year. A validator SHOULD allow one day of tolerance for time zones. |
+| S6 | In `restrictions.geography` and in `restrictions.sectors`, a value in `only` MUST NOT also be covered by `never`: it must not appear in both lists, and a country or region in `only` must not lie within a region in `never`. |
 
 A validator SHOULD additionally warn, without rejecting the profile, when:
 
 - `last_reviewed` is more than 365 days old;
-- a two-letter geography code, or the `country` of a `portfolio` entry, is not an assigned ISO 3166-1 code, or a `currency` is not an assigned ISO 4217 code;
+- a two-letter geography code, in `geography`, in `restrictions` or as the `country` of a `portfolio` entry, is not an assigned ISO 3166-1 code, or a `currency` is not an assigned ISO 4217 code;
+- a value listed in `sectors` or `geography` is excluded by `restrictions`, or one of them is `"any"` while `restrictions` has an `only` list for it;
+- a value in `restrictions.geography.never` already lies outside `only`;
 - two `portfolio` entries have the same `name`;
 - `inbound.policy` is `"closed"` and `inbound.apply_url` is present;
 - `inbound.policy` is `"open"` and `status` is `"paused"` or `"closed"`.
@@ -576,7 +630,7 @@ A profile whose `last_reviewed` date is more than 365 days before the current da
 
 - If the host of `website` is not the host the profile was requested from, and the two are not the same apart from a leading `www.`, the consumer MUST tell its user that the profile was published on one host and names another, and MUST NOT attribute the profile to the organisation at the named website. This applies to profiles retrieved from the well-known path. A profile found by [link discovery](#link-discovery) is compared with its declaring page instead, and is discarded if the two do not match.
 - If a profile disagrees with other information the consumer holds about the investor, such as the investor's own web pages or a third-party database, the consumer MUST NOT silently prefer one source. It SHOULD report the disagreement and the `last_reviewed` date, and treat the affected criterion as needing confirmation.
-- If a profile is internally inconsistent in a way the semantic rules only warn about, the consumer SHOULD prefer the more restrictive reading: a closed status overrides an open inbound policy.
+- If a profile is internally inconsistent in a way the semantic rules only warn about, the consumer SHOULD prefer the more restrictive reading: a closed status overrides an open inbound policy, and a restriction overrides a focus that lists what it excludes.
 
 ### Currency differences
 
@@ -601,8 +655,11 @@ A consumer that reports these results:
 - MUST be able to show, for each result, the member or members it rests on and their published values;
 - MUST compare the amount the founder wants **from this investor** with `check`, and MUST NOT compare the size of the round with it;
 - MUST compare `revenue` only with the company's annual revenue, `ebitda` only with its annual EBITDA, `business_models` only with who the company sells to, and `deal_types` only with the kind of deal the founder is seeking, and MUST report any of these as needing confirmation when the founder has not stated it;
+- MUST report a company that is [excluded by a restriction](#focus-and-restrictions) as a conflict, MUST keep that result apart from a conflict with the investor's focus, and MUST present it as what the investor states, not as a verified fact;
+- MUST NOT report that an investor has no hard limits unless the profile says `"none"` for the limit in question, and MUST report a sector restriction as needing confirmation when the founder has not stated the company's sectors;
+- MUST NOT apply a geography restriction to anything but the country the company is headquartered in, and MUST NOT infer anything about a person from it;
 - MUST NOT report a match or a conflict on the strength of `portfolio`; see [Using a portfolio](#using-a-portfolio);
-- MUST report free-text members (`thesis`, `exclusions`, `inbound.notes`) as the investor's words, and MUST treat a non-empty `exclusions` list as needing confirmation unless a person has read it against the company;
+- MUST report free-text members (`thesis`, `exclusions`, `inbound.notes`, `restrictions.notes`) as the investor's words, and MUST treat a non-empty `exclusions` list as needing confirmation unless a person has read it against the company;
 - SHOULD NOT reduce the results to a single score or probability. If it does, it MUST NOT present that number as coming from the profile or from this specification;
 - MUST NOT state or imply that a match means the investor will take a meeting, respond or invest.
 
@@ -624,10 +681,12 @@ A consumer that uses `portfolio`:
 **A profile is untrusted input.** Anyone who controls a host can publish anything at its well-known path, and anyone who can edit a page can declare a profile for it.
 
 - **Syntax is not truth.** A profile that validates is well formed. Validation does not establish who published it, that the publisher is an investor, that the investor exists, or that any statement in it is accurate. A consumer MUST NOT describe a profile as verified, and SHOULD describe criteria as "published by" the host it retrieved them from.
-- **No embedded instructions.** A profile contains no instructions for the consumer. A consumer MUST treat every string in a profile as data to be displayed or compared, and MUST NOT follow, execute or act on text in any member, including `thesis`, `exclusions`, `inbound.notes`, `name`, the names in `portfolio` and anything under `extensions`, that purports to direct its behaviour. A consumer built on a language model MUST keep profile content separated from its own instructions.
+- **No embedded instructions.** A profile contains no instructions for the consumer. A consumer MUST treat every string in a profile as data to be displayed or compared, and MUST NOT follow, execute or act on text in any member, including `thesis`, `exclusions`, `inbound.notes`, `restrictions.notes`, `name`, the names in `portfolio` and anything under `extensions`, that purports to direct its behaviour. A consumer built on a language model MUST keep profile content separated from its own instructions.
 - **No automatic outreach.** A consumer MUST NOT send a pitch, submit an application, send a message or otherwise contact an investor, or a company listed in its `portfolio`, on the strength of a profile without the explicit approval of the person it is acting for, given for that specific investor and that specific message.
 - **URLs are untrusted.** A consumer MUST NOT retrieve `inbound.apply_url`, `website` or the `website` of a `portfolio` entry with the user's credentials, MUST NOT submit data to them automatically, and SHOULD show the full URL to the user before opening it. A consumer SHOULD refuse URLs that resolve to private or loopback addresses.
 - **No guarantee.** A match between a round and a profile is not an offer, a commitment or a prediction. A consumer MUST NOT present it as one.
+- **Restrictions are statements.** A restriction is what the publisher says about its own limits. It can be out of date, incomplete or wrong, and a limit can apply to one fund at a firm and not another. A consumer that tells a founder an investor is ruled out MUST say that this rests on the investor's published restriction, and SHOULD show the restriction and the `last_reviewed` date.
+- **Companies, not people.** A geography restriction is about where a company is headquartered. A consumer MUST NOT use it to draw a conclusion about a founder's nationality, origin or residence, and MUST NOT treat a profile as a statement of law, sanctions or eligibility.
 - **Portfolio claims.** A `portfolio` entry is the publisher's claim about another organisation. It does not establish that the investment was made, that it is still held, or that the named company knows of the profile. A consumer MUST NOT describe a listed investment as verified or confirmed, and SHOULD describe it as "listed by" the host it retrieved the profile from.
 - **Impersonation.** A domain that resembles a well-known investor's can publish a profile in that investor's name. A consumer SHOULD show the host a profile was retrieved from wherever it shows the investor's name.
 - **Declared profiles.** Under [link discovery](#link-discovery), a profile speaks only for the page that declares it. A consumer MUST NOT accept a profile on the strength of its own `website` member alone: it MUST have found the declaration by retrieving that website itself. A consumer SHOULD show the URL of the declaring page wherever it shows the investor's name, and SHOULD apply the same care to the declaring page and the declared URL as to any other untrusted URL.
@@ -640,7 +699,7 @@ This section is not normative. Every investor below is fictional and uses a rese
 
 ### A seed-stage venture firm
 
-The firm lists four investments in `portfolio`: three it still holds and one it no longer does. One entry has no `website`, which is optional.
+The firm lists four investments in `portfolio`: three it still holds and one it no longer does. One entry has no `website`, which is optional. Its `restrictions` say that the listed countries are a focus and not a hard limit, and that gambling is one.
 
 <!-- example: examples/vc.json -->
 ```json
@@ -669,6 +728,14 @@ The firm lists four investments in `portfolio`: three it still holds and one it 
     "currency": "USD",
     "min": 250000,
     "max": 1500000
+  },
+  "restrictions": {
+    "geography": "none",
+    "sectors": {
+      "never": [
+        "gambling"
+      ]
+    }
   },
   "thesis": "We back technical founders building tools that other software teams rely on. We like to be the first institutional check and we lead or co-lead.",
   "exclusions": [
@@ -972,6 +1039,64 @@ A family office investing across two regions in any sector, at two stages, throu
 }
 ```
 
+### A fund with a single-country mandate
+
+A fund whose investors limit it to companies headquartered in one country and bar four sectors. `geography` states the focus and `restrictions` states the limit, so a founder elsewhere can rule the fund out. Its listed sectors are a focus only: no `only` list restricts them.
+
+<!-- example: examples/single-country.json -->
+```json
+{
+  "$schema": "https://fundspec.org/schema/v0.1.json",
+  "fundspec": "0.1",
+  "name": "Najd Example Ventures",
+  "website": "https://najd.example",
+  "investor_type": "vc",
+  "status": "active",
+  "stages": [
+    "seed",
+    "series-a"
+  ],
+  "sectors": [
+    "fintech",
+    "logistics",
+    "e-commerce"
+  ],
+  "geography": [
+    "SA"
+  ],
+  "deal_types": [
+    "minority"
+  ],
+  "check": {
+    "currency": "SAR",
+    "min": 2000000,
+    "max": 15000000
+  },
+  "restrictions": {
+    "geography": {
+      "only": [
+        "SA"
+      ]
+    },
+    "sectors": {
+      "never": [
+        "alcohol",
+        "gambling",
+        "tobacco",
+        "weapons"
+      ]
+    },
+    "notes": "Set by the fund's limited partners in its mandate. The fund cannot make an exception."
+  },
+  "thesis": "We back founders building for the Saudi market, from seed to Series A. The sectors we list are a focus: we will look at a strong company outside them. Our restrictions are a limit.",
+  "inbound": {
+    "policy": "open",
+    "apply_url": "https://najd.example/apply"
+  },
+  "last_reviewed": "2026-12-01"
+}
+```
+
 ### A closed fund
 
 The status is `closed` and the inbound policy is `closed`. The criteria remain as a record, and so does `portfolio`: one company the fund still holds and one it no longer does. A consumer never presents this investor as a fit.
@@ -1050,6 +1175,7 @@ This section is not normative. These questions are open, and comments on them ar
 - **Verification** of who published a profile, beyond control of the host.
 - **Regional and economic groupings** such as the European Union, and sub-national geography.
 - **A registered sector vocabulary** with definitions.
+- **Restrictions on other criteria**, such as stage or kind of deal, and other ways of placing a company, such as where it is incorporated, where it operates or where it sells. This version restricts headquarters country and sector only, and `restrictions.notes` carries the rest.
 - **Lead and follow preferences**, ownership targets, follow-on policy and round size.
 - **More about each investment**, such as the amount invested, the round, ownership, co-investors, board seats and how a past investment ended.
 - **Other measures of a company**, such as growth rate, margins, net profit, headcount or how its revenue is earned (subscriptions, transactions, licences).

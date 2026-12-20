@@ -184,6 +184,90 @@
         }
       }
     },
+    "restrictions": {
+      "description": "Hard limits the investor states it cannot go outside, such as a mandate set by its own investors. Separate from the focus stated in \"sectors\" and \"geography\". Omit if not stated.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "geography": {
+          "description": "Limits on where a company the investor backs may be headquartered. Either the string \"none\", stating that there is no hard limit, or an object with \"only\", \"never\" or both.",
+          "if": { "type": "string" },
+          "then": { "const": "none" },
+          "else": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "only": {
+                "description": "The investor states it cannot invest in a company headquartered outside these countries and regions.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 300,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([A-Z]{2}|002|009|019|021|142|150|419)$"
+                }
+              },
+              "never": {
+                "description": "The investor states it cannot invest in a company headquartered in these countries and regions.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 300,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^([A-Z]{2}|002|009|019|021|142|150|419)$"
+                }
+              }
+            }
+          }
+        },
+        "sectors": {
+          "description": "Limits on the sectors of a company the investor backs. Either the string \"none\", stating that there is no hard limit, or an object with \"only\", \"never\" or both.",
+          "if": { "type": "string" },
+          "then": { "const": "none" },
+          "else": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "only": {
+                "description": "The investor states it cannot invest in a company outside these sectors, as lowercase slugs.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                  "maxLength": 50
+                }
+              },
+              "never": {
+                "description": "The investor states it cannot invest in a company in these sectors, as lowercase slugs.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                  "maxLength": 50
+                }
+              }
+            }
+          }
+        },
+        "notes": {
+          "description": "Plain-text explanation of the restrictions, such as who set them or how they are applied.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
     "thesis": {
       "description": "A plain-text statement of what the investor looks for.",
       "type": "string",

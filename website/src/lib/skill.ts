@@ -107,10 +107,21 @@ Read the site's own pages (home, about, thesis, team, contact) for what the inve
 | \`check\` | The size of one initial investment by them. Not the size of the round | \`{ "currency", "min", "max" }\`: ISO 4217 code in capitals, whole units, both ends included, at least one of \`min\` and \`max\` |
 | \`revenue\` | The annual revenue of the companies they back, if that is a criterion | Same shape as \`check\`. Sales, not profit |
 | \`ebitda\` | The annual EBITDA of the companies they back, if that is a criterion | Same shape as \`check\`. May be negative |
+| \`restrictions\` | Whether there is anything they **cannot** invest in at all, by country or by sector, for example under a mandate from their own investors | An object, described below. Omit it if they do not want to state any |
 | \`thesis\` | What they look for, in their own words | Plain text, up to 2,000 characters |
 | \`exclusions\` | What they do not invest in | A list of up to 50 short plain-text items, each 1 to 200 characters, written as a noun phrase with a capital first letter: \`"Gambling"\`. An empty list \`[]\` states that there are none |
 | \`inbound\` | How they want to be approached | \`{ "policy", "apply_url", "notes" }\`. \`policy\` is required if \`inbound\` is present: \`open\` means unsolicited approaches are welcome, \`warm-intro\` means they want to be introduced, \`closed\` means they are not taking approaches. \`apply_url\` is the \`https://\` page or form to use. \`notes\` is up to 500 characters |
 | \`portfolio\` | Which companies they have invested in and want to list, and for each whether they still hold a stake | A list of up to ${MAX_PORTFOLIO_ENTRIES} objects, described below. Omit it if they do not want to publish one. Never an empty list |
+
+\`restrictions\` states hard limits, apart from the focus in \`sectors\` and \`geography\`:
+
+| Member | Value |
+| --- | --- |
+| \`geography\` | \`"none"\` if they state they have no hard limit on where a company is headquartered, or an object with \`only\`, \`never\` or both, each a non-empty list of the same country and region codes as the profile's \`geography\` |
+| \`sectors\` | \`"none"\` if they state they have no hard limit on sector, or an object with \`only\`, \`never\` or both, each a non-empty list of sector slugs |
+| \`notes\` | Up to 500 characters of plain text, such as who set the limits |
+
+\`only\` means they cannot invest outside the list. \`never\` means they cannot invest in the list. With both, \`never\` takes values away from \`only\`. At least one of the three members must be present.
 
 Each \`portfolio\` entry is one company:
 
@@ -127,6 +138,8 @@ Each \`portfolio\` entry is one company:
 Things to get right:
 
 - **"Not stated" and "any" are different.** Omit a member when the user has not said. Write \`"any"\` only when they tell you there is no restriction. Never write an empty list for \`stages\`, \`sectors\`, \`geography\`, \`business_models\` or \`deal_types\`.
+- **Focus and hard limits are different questions.** \`sectors\` and \`geography\` are what they look for. \`restrictions\` is what they cannot do whatever the company. Ask separately, in these words: "Is there any country or sector you cannot invest in at all?" Do not copy the focus into \`only\` because it looks firm, and do not write \`"none"\` unless they say there is no hard limit. If they have not said, omit the member.
+- **A geography restriction is about companies.** It says where a company is headquartered. Never write a limit on the nationality, origin or residence of founders, in \`restrictions\`, \`notes\` or anywhere else. If the user asks for one, leave it out and tell them the format does not carry it.
 - **Ranges have no "any".** \`check\`, \`revenue\` and \`ebitda\` can only be present or absent. If the user says they have no revenue or earnings requirement, omit the member and describe it to them as "not stated": the format cannot say "no requirement" for a range.
 - **Amounts are whole numbers of currency units**, as JSON numbers: \`250000\`, not \`"250k"\`, \`250,000\` or \`0.25\`. \`min\` must not be greater than \`max\`.
 - **\`check\` is one investor's cheque.** If the user gives a round size or a fund size, ask for the cheque size instead.
@@ -140,7 +153,7 @@ Things to get right:
 
 Write the file the way \`JSON.stringify(profile, null, 2)\` would, followed by one newline: two-space indentation, and every item of a list on its own line. Put the members in this order:
 
-\`$schema\`, \`fundspec\`, \`name\`, \`website\`, \`investor_type\`, \`status\`, \`stages\`, \`sectors\`, \`geography\`, \`business_models\`, \`deal_types\`, \`check\`, \`revenue\`, \`ebitda\`, \`thesis\`, \`exclusions\`, \`inbound\`, \`portfolio\`, \`last_reviewed\`
+\`$schema\`, \`fundspec\`, \`name\`, \`website\`, \`investor_type\`, \`status\`, \`stages\`, \`sectors\`, \`geography\`, \`business_models\`, \`deal_types\`, \`check\`, \`revenue\`, \`ebitda\`, \`restrictions\`, \`thesis\`, \`exclusions\`, \`inbound\`, \`portfolio\`, \`last_reviewed\`
 
 Start with \`"$schema": "${SCHEMA_URL}"\` so that editors can check the file. A minimal profile:
 
@@ -172,6 +185,7 @@ Before you say the file is ready:
    - \`last_reviewed\` is a real date and not later than today;
    - \`website\` has no username, query or fragment;
    - no \`year\` in \`portfolio\` is later than this year;
+   - in \`restrictions\`, no value is in both \`only\` and \`never\`, and no country in \`only\` lies in a region in \`never\`;
    - the file is under 65,536 bytes.
 5. Every value came from the user or was confirmed by them.
 

@@ -119,9 +119,12 @@ export const MAX_PORTFOLIO_ENTRIES = 200;
  */
 export const RECOMMENDED_SECTORS = [
   'ai',
+  'adult-content',
   'advertising-marketing',
+  'alcohol',
   'biotech',
   'business-services',
+  'cannabis',
   'climate',
   'consumer',
   'consumer-goods',
@@ -138,6 +141,7 @@ export const RECOMMENDED_SECTORS = [
   'fintech',
   'food-agriculture',
   'future-of-work',
+  'gambling',
   'gaming',
   'govtech',
   'hardware',
@@ -161,15 +165,20 @@ export const RECOMMENDED_SECTORS = [
   'space',
   'sports',
   'telecom',
+  'tobacco',
   'travel',
+  'weapons',
   'wellness',
 ] as const;
 
 export const SECTOR_LABELS: Record<(typeof RECOMMENDED_SECTORS)[number], string> = {
   ai: 'AI and machine learning',
+  'adult-content': 'Adult content',
   'advertising-marketing': 'Advertising and marketing',
+  alcohol: 'Alcohol',
   biotech: 'Biotech and life sciences',
   'business-services': 'Business services',
+  cannabis: 'Cannabis',
   climate: 'Climate',
   consumer: 'Consumer',
   'consumer-goods': 'Consumer goods',
@@ -186,7 +195,8 @@ export const SECTOR_LABELS: Record<(typeof RECOMMENDED_SECTORS)[number], string>
   fintech: 'Fintech',
   'food-agriculture': 'Food and agriculture',
   'future-of-work': 'Future of work and HR',
-  gaming: 'Gaming',
+  gambling: 'Gambling and betting',
+  gaming: 'Gaming (video games)',
   govtech: 'Government and public sector',
   hardware: 'Hardware',
   healthcare: 'Healthcare',
@@ -209,7 +219,9 @@ export const SECTOR_LABELS: Record<(typeof RECOMMENDED_SECTORS)[number], string>
   space: 'Space',
   sports: 'Sports',
   telecom: 'Telecommunications',
+  tobacco: 'Tobacco and nicotine',
   travel: 'Travel',
+  weapons: 'Weapons',
   wellness: 'Wellness and fitness',
 };
 
@@ -227,6 +239,25 @@ export interface Inbound {
   apply_url?: string;
   notes?: string;
 }
+
+/** A hard limit on one dimension: values the investor may only, or may never, invest in. */
+export interface Limit {
+  only?: string[];
+  never?: string[];
+}
+
+/** Hard limits the investor states it cannot go outside. Separate from its focus. */
+export interface Restrictions {
+  /** Where a company may be headquartered. `"none"` states that there is no hard limit. */
+  geography?: 'none' | Limit;
+  /** Which sectors a company may be in. `"none"` states that there is no hard limit. */
+  sectors?: 'none' | Limit;
+  notes?: string;
+}
+
+/** The order members of `restrictions` and of each limit are written in by FundSpec tools. Not normative. */
+export const RESTRICTIONS_KEY_ORDER = ['geography', 'sectors', 'notes'] as const;
+export const LIMIT_KEY_ORDER = ['only', 'never'] as const;
 
 /** One company the investor says it has invested in. A claim, not a criterion. */
 export interface PortfolioEntry {
@@ -261,6 +292,7 @@ export interface Profile {
   check?: Check;
   revenue?: AmountRange;
   ebitda?: AmountRange;
+  restrictions?: Restrictions;
   thesis?: string;
   exclusions?: string[];
   inbound?: Inbound;
@@ -285,6 +317,7 @@ export const CANONICAL_KEY_ORDER = [
   'check',
   'revenue',
   'ebitda',
+  'restrictions',
   'thesis',
   'exclusions',
   'inbound',

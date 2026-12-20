@@ -13,8 +13,8 @@ const importText = document.querySelector<HTMLTextAreaElement>('#gen-import-text
 const fileInput = document.querySelector<HTMLInputElement>('#gen-file')!;
 const examples = JSON.parse(document.querySelector('#gen-examples')?.textContent ?? '{}') as Record<string, string>;
 
-const TEXT_FIELDS = ['name', 'website', 'investorType', 'status', 'sectorsOther', 'countries', 'checkCurrency', 'checkMin', 'checkMax', 'revenueCurrency', 'revenueMin', 'revenueMax', 'ebitdaCurrency', 'ebitdaMin', 'ebitdaMax', 'thesis', 'exclusions', 'inboundPolicy', 'applyUrl', 'inboundNotes', 'lastReviewed'] as const;
-const MODE_FIELDS = ['stagesMode', 'sectorsMode', 'geographyMode', 'businessModelsMode', 'dealTypesMode', 'exclusionsMode'] as const;
+const TEXT_FIELDS = ['name', 'website', 'investorType', 'status', 'sectorsOther', 'countries', 'checkCurrency', 'checkMin', 'checkMax', 'revenueCurrency', 'revenueMin', 'revenueMax', 'ebitdaCurrency', 'ebitdaMin', 'ebitdaMax', 'restrictGeographyOnly', 'restrictGeographyNever', 'restrictSectorsOnly', 'restrictSectorsNever', 'restrictionNotes', 'thesis', 'exclusions', 'inboundPolicy', 'applyUrl', 'inboundNotes', 'lastReviewed'] as const;
+const MODE_FIELDS = ['stagesMode', 'sectorsMode', 'geographyMode', 'businessModelsMode', 'dealTypesMode', 'exclusionsMode', 'restrictGeographyMode', 'restrictSectorsMode'] as const;
 const LIST_FIELDS = ['stages', 'sectors', 'regions', 'businessModels', 'dealTypes'] as const;
 
 /** The form field an input belongs to, for deciding which errors to show. */
@@ -26,12 +26,23 @@ const FIELD_OF_INPUT: Record<string, string> = {
   regions: 'geography',
   countries: 'geography',
   exclusionsMode: 'exclusions',
+  restrictGeographyMode: 'restrictGeography',
+  restrictGeographyOnly: 'restrictGeography',
+  restrictGeographyNever: 'restrictGeography',
+  restrictSectorsMode: 'restrictSectors',
+  restrictSectorsOnly: 'restrictSectors',
+  restrictSectorsNever: 'restrictSectors',
   dealTypesMode: 'dealTypes',
   businessModelsMode: 'businessModels',
 };
 
 /** The input that carries aria-invalid for a field shown as a group. */
-const INPUT_OF_FIELD: Record<string, string> = { sectors: 'sectorsOther', geography: 'countries' };
+const INPUT_OF_FIELD: Record<string, string> = {
+  sectors: 'sectorsOther',
+  geography: 'countries',
+  restrictGeography: 'restrictGeographyOnly',
+  restrictSectors: 'restrictSectorsOnly',
+};
 
 /** Extension data from an imported file. The form does not edit it, only keeps it. */
 let extensions: FormState['extensions'] = null;

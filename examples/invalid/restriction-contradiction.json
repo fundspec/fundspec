@@ -1,0 +1,27 @@
+{
+  "$schema": "https://fundspec.org/schema/v0.1.json",
+  "fundspec": "0.1",
+  "name": "Najd Example Ventures",
+  "website": "https://najd.example",
+  "investor_type": "vc",
+  "status": "active",
+  "geography": [
+    "SA"
+  ],
+  "restrictions": {
+    "geography": {
+      "only": [
+        "SA"
+      ],
+      "never": [
+        "142"
+      ]
+    },
+    "sectors": {
+      "exclude": [
+        "gambling"
+      ]
+    }
+  },
+  "last_reviewed": "2026-12-01"
+}

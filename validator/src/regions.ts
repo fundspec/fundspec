@@ -81,6 +81,17 @@ export function regionContains(region: RegionCode, country: string): boolean {
   return REGION_MEMBERS[region].has(country);
 }
 
+/**
+ * True when `outer` is `inner`, or a region that contains the country or the
+ * whole region `inner`.
+ */
+export function placeCovers(outer: string, inner: string): boolean {
+  if (outer === inner) return true;
+  if (!isRegionCode(outer)) return false;
+  if (!isRegionCode(inner)) return regionContains(outer, inner);
+  return [...REGION_MEMBERS[inner]].every((country) => REGION_MEMBERS[outer].has(country));
+}
+
 /** An English display name for a country or region code, or the code itself. */
 export function geographyName(code: string): string {
   if (isRegionCode(code)) return REGION_NAMES[code];

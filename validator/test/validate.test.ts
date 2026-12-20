@@ -24,7 +24,7 @@ const warnings = (value: unknown) => codes(check(value).issues.filter((entry) =>
 
 describe('valid example profiles', () => {
   it('finds the examples', () => {
-    expect(VALID_EXAMPLES).toEqual(['angel.json', 'closed-fund.json', 'family-office.json', 'multi-stage.json', 'private-equity.json', 'vc.json']);
+    expect(VALID_EXAMPLES).toEqual(['angel.json', 'closed-fund.json', 'family-office.json', 'multi-stage.json', 'private-equity.json', 'single-country.json', 'vc.json']);
   });
 
   it.each(VALID_EXAMPLES)('%s is valid with no warnings', (name) => {
@@ -65,6 +65,11 @@ describe('invalid fixtures', () => {
     'malformed.json': ['error:invalid-json@'],
     'min-greater-than-max.json': ['error:check-min-greater-than-max@/check/min'],
     'missing-required.json': ['error:required@/name', 'error:required@/last_reviewed'],
+    'restriction-contradiction.json': [
+      'error:restriction-only-and-never@/restrictions/geography/only/0',
+      'error:unknown-field@/restrictions/sectors/exclude',
+      'warning:focus-outside-restriction@/geography/0',
+    ],
     'unsupported-version.json': ['error:version-unsupported@/fundspec'],
     'version-as-number.json': ['error:version-not-string@/fundspec'],
     'wrong-vocabulary.json': [
@@ -526,5 +531,86 @@ describe('portfolio', () => {
     expect(text.indexOf('"name": "A"')).toBeLessThan(text.indexOf('"status": "past"'));
     expect(text.indexOf('"status": "past"')).toBeLessThan(text.indexOf('"year": 2024'));
     expect(text.indexOf('"portfolio"')).toBeLessThan(text.indexOf('"last_reviewed"'));
+  });
+});
+
+describe('restrictions', () => {
+  const withLimits = (restrictions: unknown, extra: Record<string, unknown> = {}) => minimal({ restrictions, ...extra });
+
+  it('accepts "none", only, never and both', () => {
+    for (const restrictions of [
+      { geography: 'none' },
+      { sectors: 'none', notes: 'We have no mandate.' },
+      { geography: { only: ['SA'] } },
+      { geography: { never: ['PK'] } },
+      { geography: { only: ['150'], never: ['GB'] } },
+      { sectors: { never: ['gambling', 'tobacco'] } },
+      { sectors: { only: ['fintech'], never: ['crypto'] } },
+      { notes: 'Ask us.' },
+    ]) {
+      expect(check(withLimits(restrictions)).issues, JSON.stringify(restrictions)).toEqual([]);
+    }
+  });
+
+  it('rejects shapes that do not say what the limit is', () => {
+    expect(errors(withLimits({}))).toEqual(['error:restrictions-empty@/restrictions']);
+    expect(errors(withLimits({ geography: {} }))).toEqual(['error:restriction-empty@/restrictions/geography']);
+    expect(errors(withLimits({ geography: 'any' }))).toEqual(['error:restriction-string@/restrictions/geography']);
+    expect(errors(withLimits({ sectors: ['gambling'] }))).toEqual(['error:restriction-type@/restrictions/sectors']);
+    expect(errors(withLimits({ sectors: { never: [] } }))).toEqual(['error:empty-list@/restrictions/sectors/never']);
+    expect(errors(withLimits({ stages: { never: ['seed'] } }))).toEqual(['error:unknown-field@/restrictions/stages']);
+  });
+
+  it('explains values in the wrong format', () => {
+    expect(errors(withLimits({ geography: { only: ['Saudi Arabia'] } }))).toEqual(['error:geography-format@/restrictions/geography/only/0']);
+    expect(errors(withLimits({ sectors: { never: ['Adult Content'] } }))).toEqual(['error:sector-format@/restrictions/sectors/never/0']);
+    const [issue] = check(withLimits({ sectors: { never: ['Adult Content'] } })).issues;
+    expect(issue!.fix).toContain('"adult-content"');
+  });
+
+  it('suggests "never" for "exclude"', () => {
+    const [issue] = check(withLimits({ geography: { exclude: ['PK'] } })).issues;
+    expect(issue!.code).toBe('unknown-field');
+    expect(issue!.fix).toContain('"never"');
+  });
+
+  it('applies rule S6: a value cannot be both the only one allowed and never allowed', () => {
+    expect(errors(withLimits({ geography: { only: ['SA'], never: ['SA'] } }))).toEqual(['error:restriction-only-and-never@/restrictions/geography/only/0']);
+    expect(errors(withLimits({ geography: { only: ['SA', 'AE'], never: ['142'] } }))).toEqual([
+      'error:restriction-only-and-never@/restrictions/geography/only/0',
+      'error:restriction-only-and-never@/restrictions/geography/only/1',
+    ]);
+    expect(errors(withLimits({ geography: { only: ['021'], never: ['019'] } }))).toEqual(['error:restriction-only-and-never@/restrictions/geography/only/0']);
+    expect(errors(withLimits({ sectors: { only: ['fintech'], never: ['fintech'] } }))).toEqual(['error:restriction-only-and-never@/restrictions/sectors/only/0']);
+  });
+
+  it('warns when "never" repeats what "only" already rules out', () => {
+    expect(warnings(withLimits({ geography: { only: ['SA'], never: ['PK'] } }))).toEqual(['warning:restriction-never-redundant@/restrictions/geography/never/0']);
+    expect(warnings(withLimits({ geography: { only: ['019'], never: ['021', 'MX'] } }))).toEqual([]);
+  });
+
+  it('warns about an unknown country code', () => {
+    expect(warnings(withLimits({ geography: { never: ['ZZ'] } }))).toEqual(['warning:country-unknown@/restrictions/geography/never/0']);
+  });
+
+  it('warns when the focus lists what a restriction excludes', () => {
+    expect(warnings(withLimits({ geography: { only: ['SA'] } }, { geography: ['SA', 'AE'] }))).toEqual(['warning:focus-outside-restriction@/geography/1']);
+    expect(warnings(withLimits({ geography: { never: ['PK'] } }, { geography: ['PK', 'DE'] }))).toEqual(['warning:focus-outside-restriction@/geography/0']);
+    expect(warnings(withLimits({ sectors: { never: ['gambling'] } }, { sectors: ['gaming', 'gambling'] }))).toEqual(['warning:focus-outside-restriction@/sectors/1']);
+    expect(warnings(withLimits({ sectors: { only: ['fintech'] } }, { sectors: ['fintech', 'ai'] }))).toEqual(['warning:focus-outside-restriction@/sectors/1']);
+  });
+
+  it('reads "any" with a never list as "any except", without a warning', () => {
+    expect(check(withLimits({ geography: { never: ['PK'] } }, { geography: 'any' })).issues).toEqual([]);
+    expect(warnings(withLimits({ geography: { only: ['SA'] } }, { geography: 'any' }))).toEqual(['warning:focus-wider-than-restriction@/geography']);
+    expect(warnings(withLimits({ sectors: { only: ['fintech'] } }, { sectors: 'any' }))).toEqual(['warning:focus-wider-than-restriction@/sectors']);
+  });
+
+  it('writes restrictions in a stable order', () => {
+    const text = formatProfile(withLimits({ notes: 'n', sectors: { never: ['gambling'], only: ['fintech'] }, geography: 'none' }) as Record<string, unknown>);
+    expect(text.indexOf('"geography": "none"')).toBeLessThan(text.indexOf('"only"'));
+    expect(text.indexOf('"only"')).toBeLessThan(text.indexOf('"never"'));
+    expect(text.indexOf('"never"')).toBeLessThan(text.indexOf('"notes"'));
+    expect(text.indexOf('"restrictions"')).toBeLessThan(text.indexOf('"last_reviewed"'));
   });
 });

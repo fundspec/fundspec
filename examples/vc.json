@@ -24,6 +24,14 @@
     "min": 250000,
     "max": 1500000
   },
+  "restrictions": {
+    "geography": "none",
+    "sectors": {
+      "never": [
+        "gambling"
+      ]
+    }
+  },
   "thesis": "We back technical founders building tools that other software teams rely on. We like to be the first institutional check and we lead or co-lead.",
   "exclusions": [
     "Gambling",

@@ -53,6 +53,19 @@ repository does not publish releases yet.
   not treat a missing similar investment as a conflict, and must not call a
   listed investment verified. New rule S5: a `year` must not be in the
   future. Rule S3 now covers the `website` of an entry.
+- New optional member `restrictions`: hard limits the investor states it
+  cannot go outside, such as a mandate from its own investors, kept apart
+  from the focus in `sectors` and `geography`. `restrictions.geography` and
+  `restrictions.sectors` are each `"none"` (the investor states it has no
+  hard limit) or an object with `only`, `never` or both; `notes` is plain
+  text. Geography is where the company is headquartered and must not be used
+  for, or read as, a limit on any person's nationality. Consumers report a
+  company a restriction excludes as a conflict, apart from a conflict with
+  the focus, and as the investor's own statement. New rule S6: a value in
+  `only` must not also be covered by `never`. `"any"` now means any value the
+  restrictions allow.
+- Six recommended sector slugs added so that restrictions can be compared:
+  `adult-content`, `alcohol`, `cannabis`, `gambling`, `tobacco`, `weapons`.
 - New non-normative section, Creating a profile, pointing to the agent
   skill, the generator and the validator.
 - Several funds at one firm are explicitly deferred.
@@ -74,6 +87,10 @@ repository does not publish releases yet.
   check that it names the declaring page. They make no network requests.
 - Fictional examples (`examples/`) and deliberately broken ones
   (`examples/invalid/`).
+- The matcher reports a stated restriction as its own finding, marked
+  `binding`, and sets `ruledOut` on the report when one of them is a
+  conflict. Nothing is reported for a restriction the profile does not
+  state.
 
 ### Website
 

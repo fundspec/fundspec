@@ -11,12 +11,16 @@
  *   conflict  the published criterion rules it out
  *   confirm   the profile does not settle the question; a person has to ask
  *
+ * A stated restriction is reported as its own finding, marked `binding`. A
+ * binding conflict means the investor states it cannot make the investment,
+ * which is stronger than a round falling outside its stated focus.
+ *
  * A published portfolio is reported separately, as context. It never produces
  * a finding and never changes the counts: what an investor has backed is not
  * a statement of what it will back, and the list may be a selection.
  */
 
-import { geographyName, isKnownCountry, isRegionCode, regionContains } from './regions.ts';
+import { geographyName, isKnownCountry, isRegionCode, placeCovers, regionContains } from './regions.ts';
 import { daysBetween, todayUTC } from './dates.ts';
 import {
   BUSINESS_MODEL_LABELS,
@@ -26,6 +30,7 @@ import {
   STALE_AFTER_DAYS,
   type BusinessModel,
   type DealType,
+  type Limit,
   type PortfolioEntry,
   type Profile,
   type Stage,
@@ -65,11 +70,29 @@ export interface Evidence {
 }
 
 export interface Finding {
-  criterion: 'status' | 'stage' | 'sector' | 'geography' | 'model' | 'deal' | 'check' | 'revenue' | 'ebitda' | 'exclusions' | 'freshness';
+  criterion:
+    | 'status'
+    | 'stage'
+    | 'sector'
+    | 'sector-restriction'
+    | 'geography'
+    | 'geography-restriction'
+    | 'model'
+    | 'deal'
+    | 'check'
+    | 'revenue'
+    | 'ebitda'
+    | 'exclusions'
+    | 'freshness';
   label: string;
   outcome: Outcome;
   summary: string;
   evidence: Evidence[];
+  /**
+   * True when the finding rests on `restrictions`: a hard limit the investor
+   * states, not its focus. Absent on every other finding.
+   */
+  binding?: true;
 }
 
 export interface Approach {
@@ -107,6 +130,11 @@ export interface MatchReport {
   /** Present only when the profile publishes a portfolio. */
   portfolio?: PortfolioContext;
   counts: Record<Outcome, number>;
+  /**
+   * True when a stated restriction rules the round out: at least one binding
+   * finding is a conflict. It reports what the investor states, unverified.
+   */
+  ruledOut: boolean;
 }
 
 const RECOMMENDED: ReadonlySet<string> = new Set(RECOMMENDED_SECTORS);
@@ -193,6 +221,93 @@ function geographyFinding(profile: Profile, query: FounderQuery): Finding {
     return { ...base, outcome: 'confirm', summary: `${country} is not listed, but the profile contains a code that is not recognised.` };
   }
   return { ...base, outcome: 'conflict', summary: `${country} is not listed and is not in a listed region.` };
+}
+
+function limitEvidence(profile: Profile, member: 'geography' | 'sectors', limit: 'none' | Limit): Evidence[] {
+  const evidence: Evidence[] = [];
+  if (limit === 'none') evidence.push({ path: `restrictions.${member}`, value: limit });
+  else {
+    if (limit.only !== undefined) evidence.push({ path: `restrictions.${member}.only`, value: limit.only });
+    if (limit.never !== undefined) evidence.push({ path: `restrictions.${member}.never`, value: limit.never });
+  }
+  const notes = profile.restrictions?.notes;
+  if (notes !== undefined) evidence.push({ path: 'restrictions.notes', value: notes });
+  return evidence;
+}
+
+const places = (codes: string[]) => codes.map((code) => (isRegionCode(code) ? `${geographyName(code)} (region ${code})` : geographyName(code))).join(', ');
+
+function geographyRestrictionFinding(profile: Profile, query: FounderQuery): Finding | undefined {
+  const limit = profile.restrictions?.geography;
+  if (limit === undefined) return undefined;
+  const base = {
+    criterion: 'geography-restriction' as const,
+    label: 'Geography restriction',
+    evidence: limitEvidence(profile, 'geography', limit),
+    binding: true as const,
+  };
+  if (limit === 'none') {
+    return { ...base, outcome: 'match', summary: 'The investor states that it has no hard limit on where a company is headquartered.' };
+  }
+  if (!isKnownCountry(query.country)) {
+    return { ...base, outcome: 'confirm', summary: `"${query.country}" is not a recognised country code.` };
+  }
+  const country = geographyName(query.country);
+  const never = limit.never ?? [];
+  const barred = never.find((code) => placeCovers(code, query.country));
+  if (barred !== undefined) {
+    const where = barred === query.country ? country : `${geographyName(barred)} (region ${barred}), which contains ${country}`;
+    return { ...base, outcome: 'conflict', summary: `The investor states that it cannot invest in companies headquartered in ${where}.` };
+  }
+  if (limit.only !== undefined && !limit.only.some((code) => placeCovers(code, query.country))) {
+    if (limit.only.some((code) => !isRegionCode(code) && !isKnownCountry(code))) {
+      return { ...base, outcome: 'confirm', summary: `${country} is not among the places the investor states it is limited to, but the list contains a code that is not recognised.` };
+    }
+    return { ...base, outcome: 'conflict', summary: `The investor states that it can invest only in companies headquartered in ${places(limit.only)}. ${country} is not among them.` };
+  }
+  return { ...base, outcome: 'match', summary: `${country} is within the limits the investor states on where a company is headquartered.` };
+}
+
+function sectorRestrictionFinding(profile: Profile, query: FounderQuery): Finding | undefined {
+  const limit = profile.restrictions?.sectors;
+  if (limit === undefined) return undefined;
+  const base = {
+    criterion: 'sector-restriction' as const,
+    label: 'Sector restriction',
+    evidence: limitEvidence(profile, 'sectors', limit),
+    binding: true as const,
+  };
+  if (limit === 'none') {
+    return { ...base, outcome: 'match', summary: 'The investor states that it has no hard limit on sector.' };
+  }
+  const wanted = query.sectors ?? [];
+  if (wanted.length === 0) {
+    return { ...base, outcome: 'confirm', summary: 'The investor states hard limits on sector, and no sector was given for the company.' };
+  }
+  const never = limit.never ?? [];
+  const barred = wanted.filter((sector) => never.includes(sector));
+  if (barred.length > 0) {
+    return { ...base, outcome: 'conflict', summary: `The investor states that it cannot invest in ${barred.join(', ')}.` };
+  }
+  const allRecognised = [...wanted, ...never, ...(limit.only ?? [])].every((sector) => RECOMMENDED.has(sector));
+  const vague = 'Some sector names are outside the recommended vocabulary, so they may overlap.';
+  if (limit.only !== undefined) {
+    const allowed = wanted.filter((sector) => limit.only!.includes(sector));
+    if (allowed.length === 0) {
+      if (!allRecognised) {
+        return { ...base, outcome: 'confirm', summary: `None of the company's sectors is among those the investor states it is limited to. ${vague}` };
+      }
+      return { ...base, outcome: 'conflict', summary: `The investor states that it can invest only in ${limit.only.join(', ')}. The company's sectors are not among them.` };
+    }
+    if (allowed.length < wanted.length) {
+      const outside = wanted.filter((sector) => !allowed.includes(sector));
+      return { ...base, outcome: 'confirm', summary: `The investor states that it can invest only in ${limit.only.join(', ')}. The company is also in ${outside.join(', ')}, which is not among them.` };
+    }
+  }
+  if (!allRecognised) {
+    return { ...base, outcome: 'confirm', summary: `None of the company's sectors is ruled out by name. ${vague}` };
+  }
+  return { ...base, outcome: 'match', summary: "The company's sectors are within the limits the investor states on sector." };
 }
 
 function checkFinding(profile: Profile, query: FounderQuery): Finding {
@@ -425,7 +540,9 @@ export function matchProfile(profile: Profile, query: FounderQuery): MatchReport
     statusFinding(profile),
     stageFinding(profile, query),
     sectorFinding(profile, query),
+    sectorRestrictionFinding(profile, query),
     geographyFinding(profile, query),
+    geographyRestrictionFinding(profile, query),
     businessModelFinding(profile, query),
     dealFinding(profile, query),
     checkFinding(profile, query),
@@ -438,7 +555,8 @@ export function matchProfile(profile: Profile, query: FounderQuery): MatchReport
   const counts: Record<Outcome, number> = { match: 0, conflict: 0, confirm: 0 };
   for (const finding of findings) counts[finding.outcome] += 1;
 
-  const report: MatchReport = { findings, approach: approach(profile), counts };
+  const ruledOut = findings.some((finding) => finding.binding === true && finding.outcome === 'conflict');
+  const report: MatchReport = { findings, approach: approach(profile), counts, ruledOut };
   const portfolio = portfolioContext(profile, query);
   if (portfolio) report.portfolio = portfolio;
   return report;

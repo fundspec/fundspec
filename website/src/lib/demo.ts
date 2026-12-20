@@ -73,6 +73,11 @@ export function renderReport(profile: Profile, input: DemoInput): string {
     ? ` <a href="${escapeHtml(report.approach.url)}" rel="nofollow noopener">${escapeHtml(report.approach.url)}</a> <span class="muted">(fictional)</span>`
     : '';
 
+  const ruledOut = report.ruledOut
+    ? `<p class="report-note"><strong>Ruled out by a stated restriction.</strong> ${escapeHtml(profile.name)} states a hard limit that excludes this company. That is the investor's own published statement, not a verified fact.</p>
+`
+    : '';
+
   const portfolio = report.portfolio
     ? `<div class="approach">
   <h4>Portfolio</h4>
@@ -91,7 +96,7 @@ export function renderReport(profile: Profile, input: DemoInput): string {
 <ul class="findings">
 ${findings}
 </ul>
-<div class="approach">
+${ruledOut}<div class="approach">
   <h4>How to approach</h4>
   <p>${escapeHtml(report.approach.summary)}${link}</p>
   ${evidenceHtml(report.approach.evidence)}
